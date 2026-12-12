@@ -10,6 +10,7 @@ on:
       - root/**
       - docker-compose*.yml
       - .dockerignore
+      - .trivyignore
       - .woodpecker.yml
       - .github/workflows/CI.yml
   pull_request:
@@ -21,6 +22,7 @@ on:
       - root/**
       - docker-compose*.yml
       - .dockerignore
+      - .trivyignore
       - .woodpecker.yml
       - .github/workflows/CI.yml
   workflow_dispatch:
@@ -192,6 +194,7 @@ jobs:
           image-ref: ${{ env.IMAGE }}
           severity: CRITICAL,HIGH
           ignore-unfixed: true
+          trivyignores: .trivyignore
           exit-code: '1'
 
   test:

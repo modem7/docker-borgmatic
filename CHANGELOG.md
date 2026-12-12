@@ -23,6 +23,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/).
 ### Changed (CI)
 
 - Woodpecker publishes only after the GitHub Actions "Docker CI" run for the commit has passed (`scripts/wait-for-ci.sh`). The build also records provenance.
+- `.trivyignore`: two findings the repo cannot fix, each with a reason and an expiry (msgpack is capped at 1.2.1 by borgbackup 1.4.5; setuptools 70.3.0 is only listed in pip's vendored bill of materials).
 - `CI.yml`: least-privilege `permissions`, `concurrency` cancel-in-progress, actions pinned by commit SHA, a Trivy scan job, an s6 checksum check, and a one-shot secret test. `.woodpecker.yml` and `.dockerignore` now trigger it.
 - `docs/` line references updated; README line references replaced by section names.
 
