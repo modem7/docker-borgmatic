@@ -96,7 +96,7 @@ docker exec borgmatic borgmatic config generate -d /etc/borgmatic.d/config.yaml
 
 ### Example files
 
-The image ships example configs in `/etc/borgmatic.d/` that you can use as a starting point. When you mount your own config directory, place your config there:
+The repository's [`data/borgmatic.d/`](data/borgmatic.d) directory holds example configs and hook templates to use as a starting point. They are **not** part of the image: copy what you need into the directory you mount at `/etc/borgmatic.d/`.
 
 | File | Purpose |
 | --- | --- |
@@ -178,7 +178,7 @@ Borgmatic will ping on start, success, and failure automatically.
 | `EXTRA_CRON` | Additional cron lines appended verbatim | — |
 | `DOCKERCLI` | Set to `true` to install Docker CLI and Compose at startup | — |
 | `EXTRA_PKGS` | Space-separated Alpine packages to install at startup | — |
-| `DEBUG_SECRETS` | Set to `true` or `1` to log secret variable values before/after expansion | — |
+| `DEBUG_SECRETS` | Set to `true` or `1` to log whether the passphrase variables are set, and their length, before/after expansion (values are never logged) | — |
 
 Any Borg or borgmatic environment variable is passed through automatically — see the [borgmatic](https://torsion.org/borgmatic/) and [Borg](https://borgbackup.readthedocs.io/) documentation for the full list.
 
@@ -258,7 +258,9 @@ secrets:
 
 If both `BORG_PASSPHRASE` and `BORG_PASSPHRASE_FILE` are set, the file value takes precedence.
 
-The expanded values are also written to the S6 container environment, so `docker exec` sessions that go through `with-contenv` see them. A one-shot `docker run IMAGE borgmatic ...` can start before that expansion has run, so for one-shot commands pass the secret as `-e BORG_PASSPHRASE=...` or use `FILE__BORG_PASSPHRASE=/path` (set up before any command runs) instead of `BORG_PASSPHRASE_FILE`.
+The expansion runs before anything else starts, and the values are written to the S6 container environment. Init scripts, scheduled backups, `docker exec` sessions that go through `with-contenv`, and one-shot `docker run IMAGE borgmatic ...` commands all see them. `FILE__NAME=/path` is the generic form of the same thing: it sets `NAME` for any variable name, not only `BORG_*` and `YOUR_*`.
+
+Borgmatic can also read secrets itself, with `{credential file /path}` or `{credential container name}` in its config. See [Provide your passwords](https://torsion.org/borgmatic/how-to/provide-your-passwords/).
 
 ### Manual commands with secrets
 
@@ -313,7 +315,7 @@ commands:
             "mailtos://smtp.example.com:587?user=you@example.com&pass=secret&to=you@example.com"
 ```
 
-Or use borgmatic's native Apprise config (borgmatic 1.8.4+):
+Or use borgmatic's native Apprise config:
 
 ```yaml
 apprise:
@@ -332,7 +334,7 @@ apprise:
     title: Backup failed
 ```
 
-Borgmatic's logs are automatically appended to notification bodies from borgmatic 1.8.9+.
+Borgmatic's logs are automatically appended to notification bodies.
 
 ---
 
@@ -357,7 +359,7 @@ services:
       - backup
 ```
 
-The image ships ready-to-use `docker-stop.sh` and `docker-start.sh` scripts in `data/borgscripts/` — see [Example borgscripts](#example-borgscripts) for setup details. For quick inline use:
+The repository ships ready-to-use `docker-stop.sh` and `docker-start.sh` scripts in [`data/borgscripts/`](data/borgscripts) — see [Example borgscripts](#example-borgscripts) for setup details. For quick inline use:
 
 ```yaml
 commands:
@@ -552,9 +554,9 @@ commands:
         - /borgscripts/docker-start.sh
 ```
 
-Make sure the scripts are executable (`chmod +x`). The container ships ready-to-use example scripts in `data/borgscripts/` — copy them into your own `borgscripts/` directory and edit the configuration variables at the top of each file.
+Make sure the scripts are executable (`chmod +x`). The repository ships ready-to-use example scripts in [`data/borgscripts/`](data/borgscripts) (they are not inside the image) — copy them into your own `borgscripts/` directory and edit the configuration variables at the top of each file.
 
-The container also ships minimal hook templates in `/etc/borgmatic.d/` (`before-backup.example`, `after-backup.example`, `failed-backup.example`).
+The repository also has minimal hook templates in [`data/borgmatic.d/`](data/borgmatic.d) (`before-backup.example`, `after-backup.example`, `failed-backup.example`); copy them next to your config.
 
 ---
 
@@ -702,7 +704,7 @@ See the [borgmatic database documentation](https://torsion.org/borgmatic/how-to/
 
 ---
 
-### Backing up Docker configuration
+## Backing up Docker configuration
 
 Mount your compose files read-only into the container as a backup source:
 
