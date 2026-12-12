@@ -3,6 +3,30 @@ All notable changes to this project will be documented in this file.
  
 The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
+## 2026-12-13
+
+### Fixed
+
+- `*_FILE` secrets (`BORG_*_FILE`, `YOUR_*_FILE`) are now expanded by `init-envfile`, together with `FILE__*`, instead of by `svc-cron`. Init scripts, `docker exec ... with-contenv` and one-shot `docker run IMAGE borgmatic ...` commands now all see them; the one-shot gap documented in 2026-12-12 is closed. `S6_CMD_WAIT_FOR_SERVICES=1` is set so that `S6_CMD_WAIT_FOR_SERVICES_MAXTIME=0` takes effect and a command waits for init to finish.
+- `Dockerfile`: `TARGETARCH` is redeclared in the final stage (the apk cache id was `apk-` without it) and the unused `TARGETVARIANT` is gone.
+- `docker-compose.yml`: `container_name` is `borgmatic`, as the README's `docker exec borgmatic ...` commands assume. `.env.template` uses `TZ=Europe/London` like the README, and the restore compose uses `${TZ}`.
+- README: the example configs, hook templates and `borgscripts/` are in the repository, not in the image; reworded. Removed stale borgmatic version notes and fixed a heading level.
+
+### Security
+
+- s6-overlay tarballs are downloaded with `ADD --checksum`. `scripts/update-s6-checksums.sh` rewrites the hashes after a version bump; CI (`scripts/check-s6-checksums.sh`) fails if they no longer match the release.
+- `DEBUG_SECRETS` no longer prints secret values: it logs whether each passphrase variable is set and its length.
+- Added `.dockerignore` so a local build does not send `.git` or a repository under `data/` to the daemon.
+- Added `org.opencontainers.image.*` labels (`REVISION` build arg), explicit `openssh-client`, and removed the unused `logrotate` package.
+- `docker-compose.yml`: `no-new-privileges`, and a commented Docker secret example using `BORG_PASSPHRASE_FILE`.
+
+### Changed (CI)
+
+- Woodpecker publishes only after the GitHub Actions "Docker CI" run for the commit has passed (`scripts/wait-for-ci.sh`). The build also records provenance.
+- `.trivyignore`: two findings the repo cannot fix, each with a reason and an expiry (msgpack is capped at 1.2.1 by borgbackup 1.4.5; setuptools 70.3.0 is only listed in pip's vendored bill of materials).
+- `CI.yml`: least-privilege `permissions`, `concurrency` cancel-in-progress, actions pinned by commit SHA, a Trivy scan job, an s6 checksum check, and a one-shot secret test. `.woodpecker.yml` and `.dockerignore` now trigger it.
+- `docs/` line references updated; README line references replaced by section names.
+
 ## 2026-12-12
 
 ### Added

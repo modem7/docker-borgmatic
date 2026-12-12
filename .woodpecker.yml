@@ -9,7 +9,9 @@ when:
         - requirements.txt
         - requirements.in
         - root/**
+        - .dockerignore
         - .woodpecker.yml
+        - scripts/wait-for-ci.sh
 
 # Dockerfile lint and functional testing happen in
 # .github/workflows/CI.yml, not here - this pipeline only builds and
@@ -29,10 +31,23 @@ steps:
       - printf "latest\n%s-%s\n" "$borgmatic_ver" "$borg_ver" > .tags
       - echo "Tags to publish:" && cat .tags
 
+  # Publishing is gated on the GitHub Actions "Docker CI" run for this commit
+  # (lint, build, tests, vulnerability scan): this pipeline fails, and nothing
+  # is pushed, if that run failed or never started. Polls the public GitHub API
+  # without a token, so the interval is long to stay under the 60 requests/hour
+  # unauthenticated limit.
+  - name: wait-for-ci
+    image: alpine
+    environment:
+      POLL: "90"
+    commands:
+      - apk add --no-cache curl jq >/dev/null
+      - sh scripts/wait-for-ci.sh "$CI_REPO" "$CI_COMMIT_SHA"
+
   - name: build-and-push
     image: woodpeckerci/plugin-docker-buildx
     privileged: true
-    depends_on: [prepare-tags]
+    depends_on: [prepare-tags, wait-for-ci]
     settings:
       repo: modem7/borgmatic-docker
       dockerfile: Dockerfile
@@ -40,6 +55,7 @@ steps:
       purge: true
       build_args:
         BUILDKIT_INLINE_CACHE: "1"
+        REVISION: ${CI_COMMIT_SHA}
       cache_from:
         - type=registry\,ref=modem7/borgmatic-docker:latest
       platforms: linux/amd64,linux/arm64
@@ -48,6 +64,7 @@ steps:
       password:
         from_secret: docker_password
       tags_file: .tags
+      provenance: mode=max
 
   - name: pushrm-dockerhub
     image: chko/docker-pushrm

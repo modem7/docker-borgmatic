@@ -2,20 +2,22 @@
 
 ## Two secret-file mechanisms
 
-The image has two ways to read a secret from a file, and they reach different places. The README's [Secret files](../README.md#secret-files) section describes only the `_FILE` form.
+The image has two ways to read a secret from a file. Both are handled by the `init-envfile` oneshot (`init-envfile/run`), the first service to start, so the value exists before init scripts, `crond`, `docker exec` sessions or a one-shot command can look for it.
 
 | | `FILE__NAME=/path` | `BORG_NAME_FILE=/path` (also `YOUR_*`) |
 | --- | --- | --- |
-| Handled by | `init-envfile` oneshot, early in startup (`init-envfile/run:3-22`) | `svc-cron` service, when it starts (`svc-cron/run:46-67`) |
-| Writes the value to | `/run/s6/container_environment/NAME` | The `crond` process environment **and**, since 2026-12-12, `/run/s6/container_environment/NAME` (`svc-cron/run:58-60`) |
-| Visible to `docker exec <c> /command/with-contenv ...` | Yes | Yes, once `svc-cron` has started (images from 2026-12-12) |
-| Visible to the command of `docker run IMAGE <command>` | Yes (`Dockerfile:30`, `S6_CMD_ARG0=/command/with-contenv`) | **No**: the command can start before `svc-cron` has run |
-| Visible to scheduled backups | Yes | Yes |
-| Overwrites an existing variable | Yes | Yes, and logs a note (`svc-cron/run:56`) |
+| Applies to | Any variable name | Variables starting `BORG` or `YOUR` whose name ends in `_FILE` |
+| Writes the value to | `/run/s6/container_environment/NAME` | `/run/s6/container_environment/BORG_NAME` |
+| Removes the pointer variable | Yes (`FILE__NAME`) | Yes (`BORG_NAME_FILE`) |
+| Visible to init scripts, `crond` and scheduled backups | Yes | Yes |
+| Visible to `docker exec <c> /command/with-contenv ...` | Yes | Yes |
+| Visible to the command of `docker run IMAGE <command>` | Yes (`Dockerfile:49`, `S6_CMD_ARG0=/command/with-contenv`) | Yes |
+| Overwrites an existing variable | Yes | Yes, and logs a note |
+| Missing or empty file | Warning, skipped | Error logged, variable left as it was |
 
-So for one-shot `docker run IMAGE borgmatic ...` commands, pass the secret with `-e BORG_PASSPHRASE=...` or use `FILE__BORG_PASSPHRASE=/path`; `BORG_PASSPHRASE_FILE` is fine for scheduled backups and `docker exec`. The README's [Secret files](../README.md#secret-files) section says the same.
+History: before 2026-12-12 `BORG_*_FILE` was expanded by `svc-cron` and reached only `crond`; [PR #309](https://github.com/modem7/docker-borgmatic/pull/309) published it to `with-contenv`, but a one-shot `docker run IMAGE borgmatic ...` could still start before it ran. Both forms now run in `init-envfile`, and `S6_CMD_WAIT_FOR_SERVICES=1` (`Dockerfile:47`) makes s6 start the command only after the init services are up, so that gap is closed.
 
-History: on images before 2026-12-12 `BORG_*_FILE` reached only `crond`, so `docker exec` sessions did not see it either. That was measured on 2026-12-12 on the published image (one container with both `BORG_PASSPHRASE_FILE` and `FILE__YOUR_X` set: only `YOUR_X` appeared in `/run/s6/container_environment/` and in `with-contenv`, while `/proc/<crond pid>/environ` had both) and fixed in [PR #309](https://github.com/modem7/docker-borgmatic/pull/309). The one-shot gap in the table is what #309 documents as still open; its author measured an empty value in 3 of 3 one-shot runs. `DEBUG_SECRETS=true` logs the values before and after expansion (`svc-cron/run:37-44,66`): it prints secrets into the container log.
+`DEBUG_SECRETS=true` logs, for each of `BORG_PASSPHRASE`, `BORG_PASSPHRASE_FILE`, `YOUR_PASSPHRASE` and `YOUR_PASSPHRASE_FILE`, whether it is set and how many characters it has, before and after expansion. It never logs the value.
 
 Upstream borgmatic has its own credential mechanisms (container secrets, systemd credentials, KeePassXC and others). See [provide your passwords](https://torsion.org/borgmatic/how-to/provide-your-passwords/) and the [KeePassXC credential reference](https://torsion.org/borgmatic/reference/configuration/credentials/keepassxc/). This image adds a KeePassXC shim as an optional init script (`data/borgscripts/init-keepassxc-cli.sh`), because the real `keepassxc` package pulls in Qt.
 
@@ -25,10 +27,10 @@ Restores run in the separate `borgmaticrestore` service from [`docker-compose.re
 
 | Need | Command | Service needs | Evidence |
 | --- | --- | --- | --- |
-| Restore known paths | `docker compose -f docker-compose.yml -f docker-compose.restore.yml run --rm borgmaticrestore borgmatic extract --archive latest --path mnt/source/... --destination /mnt/restore` | `/mnt/restore` mount (`BORG_RESTORE`). **No FUSE** | `README.md:399-412`, `docker-compose.restore.yml:12` |
-| Browse an archive, copy selectively | Open a shell in `borgmaticrestore`, then `borgmatic mount --archive latest --mount-point /tmp/restore`, copy, `borgmatic umount` | `cap_add: SYS_ADMIN`, `/dev/fuse`, `apparmor:unconfined`, `label:disable` | `README.md:414-449`, `docker-compose.restore.yml:17-23,29` |
-| Clear a stale lock | `borg break-lock /mnt/borg-repository` | The repository mount only | `README.md:451-457`, `docker-compose.restore.yml:11` |
-| Restore a database dump | `borgmatic restore`, not `extract` | The database reachable from the container | `README.md:412`, [`restore` action](https://torsion.org/borgmatic/reference/command-line/actions/restore/) |
+| Restore known paths | `docker compose -f docker-compose.yml -f docker-compose.restore.yml run --rm borgmaticrestore borgmatic extract --archive latest --path mnt/source/... --destination /mnt/restore` | `/mnt/restore` mount (`BORG_RESTORE`). **No FUSE** | README "Extract (no FUSE)", `docker-compose.restore.yml:12` |
+| Browse an archive, copy selectively | Open a shell in `borgmaticrestore`, then `borgmatic mount --archive latest --mount-point /tmp/restore`, copy, `borgmatic umount` | `cap_add: SYS_ADMIN`, `/dev/fuse`, `apparmor:unconfined`, `label:disable` | README "Browse an archive (FUSE)", `docker-compose.restore.yml:17-23,29` |
+| Clear a stale lock | `borg break-lock /mnt/borg-repository` | The repository mount only | README "Stale lock", `docker-compose.restore.yml:11` |
+| Restore a database dump | `borgmatic restore`, not `extract` | The database reachable from the container | README "Extract (no FUSE)", [`restore` action](https://torsion.org/borgmatic/reference/command-line/actions/restore/) |
 
 Details that are specific to the container:
 
