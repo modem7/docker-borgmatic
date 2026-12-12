@@ -55,6 +55,9 @@ for var_name in $(compgen -e | grep -E '^(BORG|YOUR)'); do
   if [ -n "$var_value" ] && [ -s "$var_value" ]; then
     [ -n "$original_var_value" ] && echo "Note: $original_var_name was already set but is being overwritten by $var_name"
     export "${original_var_name}=$(cat "${var_value}")"
+    # Also publish to the S6 container environment so `docker exec ... with-contenv`
+    # and one-shot commands see it (same mechanism as init-envfile).
+    printf '%s' "${!original_var_name}" > "/run/s6/container_environment/${original_var_name}"
     echo "Setting $original_var_name from the content of $var_value"
     unset "$var_name"
     echo "Unsetting $var_name"

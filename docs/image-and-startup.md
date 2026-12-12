@@ -14,7 +14,7 @@ The [`Dockerfile`](../Dockerfile) is multi-stage and multi-arch (`linux/amd64`, 
 | Overlay files | `root/` copied over `/` with mode `744`. This supplies the s6 services, `borgmatic-start`, and a small `borgmatic` wrapper that `exec`s `borgmatic.bin` | `Dockerfile:90`, `root/usr/local/bin/borgmatic` |
 | Volumes and entrypoint | Three `VOLUME`s (borgmatic state, Borg config, Borg cache), `ENTRYPOINT ["/init"]` | `Dockerfile:92-96` |
 
-S6 behaviour is tuned by `ENV` at `Dockerfile:25-31`. Note what is not set there: `S6_KILL_GRACETIME` and `S6_SERVICES_GRACETIME` keep their s6-overlay defaults (3000 ms each). [A backup run](backup-run.md#what-docker-stop-does) explains why that matters.
+S6 behaviour is tuned by `ENV` at `Dockerfile:25-31`. `S6_KILL_GRACETIME` and `S6_SERVICES_GRACETIME` keep their s6-overlay defaults (3000 ms each); [what `docker stop` does](backup-run.md#what-docker-stop-does) explains how a running backup is waited for anyway.
 
 Published tags are derived from `requirements.in` by the Woodpecker pipeline (`latest` and `<borgmatic>-<borg>`), see [`.woodpecker.yml`](../.woodpecker.yml). [`CI.yml`](../.github/workflows/CI.yml) lints the Dockerfile and runs the functional tests. Neither runs for changes under `docs/` or to `README.md`.
 
@@ -28,7 +28,7 @@ Published tags are derived from `requirements.in` by the Woodpecker pipeline (`l
 | 2 | `init-custom-packages` | oneshot | With `DOCKERCLI=true`, runs `apk add docker-cli docker-cli-compose`. With `EXTRA_PKGS`, installs those too | `init-custom-packages/run:3-18`, `dependencies.d/init-envfile` |
 | 3 | `init-custom-scripts` | oneshot | Runs `/custom-cont-init.d/*.sh` in filename order. A non-zero exit only logs a warning | `init-custom-scripts/run:3-22`, `dependencies.d/init-custom-packages` |
 | 4 | `init-config-end` | oneshot | Empty marker that ends init | `init-config-end/up:1`, `dependencies.d/` |
-| 5 | `svc-cron` | longrun | Prints versions, expands `*_FILE` secrets, writes the crontab, then `exec`s `crond -f` | `svc-cron/run`, `dependencies.d/init-config-end` |
+| 5 | `svc-cron` | longrun | Prints versions, expands `*_FILE` secrets, writes the crontab, then `exec`s `crond -f`. Its `finish` script holds shutdown until a running backup exits | `svc-cron/run`, `svc-cron/finish`, `dependencies.d/init-config-end` |
 | 5 | `svc-cron-log` | longrun | Prefixes every line of `svc-cron` output with a timestamp. Everything goes to Docker's log driver | `svc-cron-log/run:3-5`, `svc-cron/producer-for` |
 
 `DOCKERCLI=true` therefore installs the Docker CLI **at every container start**, not at build time. The container needs network access to an Alpine mirror at that moment.

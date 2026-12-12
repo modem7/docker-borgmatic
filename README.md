@@ -237,6 +237,10 @@ services:
     stop_grace_period: 10m   # adjust to suit your backup size and speed
 ```
 
+On `docker stop` the container holds shutdown until a running backup has exited, so `stop_grace_period` is the real deadline: the backup is only killed (SIGKILL from Docker) if it is still running when that period ends. With no backup running, `docker stop` returns in about 3 s. You do not need to change `S6_KILL_GRACETIME`: it only covers processes left over after the backup has exited.
+
+Older images (before 2026-12-12) were killed about 3 s after `docker stop` whatever `stop_grace_period` was set to.
+
 The container will print a warning at startup if it detects `borgmatic` being called directly (instead of `borgmatic-start`) in the active crontab.
 
 ---
@@ -254,14 +258,14 @@ secrets:
 
 If both `BORG_PASSPHRASE` and `BORG_PASSPHRASE_FILE` are set, the file value takes precedence.
 
+The expanded values are also written to the S6 container environment, so `docker exec` sessions that go through `with-contenv` see them. A one-shot `docker run IMAGE borgmatic ...` can start before that expansion has run, so for one-shot commands pass the secret as `-e BORG_PASSPHRASE=...` or use `FILE__BORG_PASSPHRASE=/path` (set up before any command runs) instead of `BORG_PASSPHRASE_FILE`.
+
 ### Manual commands with secrets
 
-When running borgmatic manually via `docker exec`, secrets are already available in the S6 container environment:
+When running borgmatic manually via `docker exec`, go through `with-contenv` so the container environment (including secrets set via `*_FILE` or `FILE__*`) is loaded:
 
 ```console
-docker exec borgmatic sh -c \
-  'export BORG_PASSPHRASE=$(cat /run/s6/container_environment/BORG_PASSPHRASE) \
-   && borgmatic list'
+docker exec borgmatic /command/with-contenv borgmatic list
 ```
 
 ---

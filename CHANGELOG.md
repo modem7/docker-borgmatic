@@ -11,10 +11,15 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/).
 - `docs/diagrams/`: three SVG diagrams with dark twins (backup run, `docker stop`, what the container touches).
 - README: "How a backup run works" section embedding the run diagram and linking to `docs/`.
 
-### Documented
+### Fixed (image)
 
-- With the image defaults, `stop_grace_period` does not give a running backup more than about 3 s after `docker stop`, because `S6_KILL_GRACETIME` keeps the s6-overlay default of 3000 ms (measured once; see `docs/backup-run.md`). The README "Signal handling" section is unchanged by this entry.
-- `BORG_*_FILE` values reach scheduled backups only, not `docker exec` or one-shot commands; `FILE__*` reaches both (see `docs/secrets-and-restores.md`).
+- `docker stop` killed a running backup about 3 s after SIGTERM whatever `stop_grace_period` was (S6's default `S6_KILL_GRACETIME` is 3000 ms and crond's children are not supervised by S6). `svc-cron/finish` now sends SIGTERM to `borgmatic-start` and waits until it has exited; `svc-cron/timeout-down` and the new `timeout-finish` are 0 (no S6 limit), so Docker's `stop_grace_period` is the only deadline. `docker stop` with nothing running still takes about 3 s. Measured with a fake borgmatic that traps TERM and needs 2 s to exit: old image 3.1 s and killed before its clean exit, new image 5.2 s and clean exit.
+- `borgmatic-start`: waits for borgmatic again after forwarding a signal (it used to exit immediately) and returns borgmatic's own exit status.
+- `svc-cron/run`: `*_FILE` secrets are also written to `/run/s6/container_environment`, so `docker exec ... /command/with-contenv ...` sees `BORG_PASSPHRASE`. One-shot `docker run IMAGE borgmatic ...` can still start before this runs; use `-e` or `FILE__*` there.
+
+### Changed
+
+- README: "Signal handling", "Secret files" and "Manual commands with secrets" updated. The old `docker exec` example read `/run/s6/container_environment/BORG_PASSPHRASE`, which only existed for `FILE__*`.
 
 ## 2026-10-31
 
