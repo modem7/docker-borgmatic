@@ -3,6 +3,19 @@ All notable changes to this project will be documented in this file.
  
 The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
+## 2026-12-12
+
+### Added
+
+- `docs/`: pages on the image build and startup order, a scheduled backup run, `docker stop` behaviour, the two secret-file mechanisms and the restore paths, each with an evidence table naming the file and line behind every claim. Upstream behaviour links to https://torsion.org/borgmatic/ instead of repeating it.
+- `docs/diagrams/`: three SVG diagrams with dark twins (backup run, `docker stop`, what the container touches).
+- README: "How a backup run works" section embedding the run diagram and linking to `docs/`.
+
+### Documented
+
+- With the image defaults, `stop_grace_period` does not give a running backup more than about 3 s after `docker stop`, because `S6_KILL_GRACETIME` keeps the s6-overlay default of 3000 ms (measured once; see `docs/backup-run.md`). The README "Signal handling" section is unchanged by this entry.
+- `BORG_*_FILE` values reach scheduled backups only, not `docker exec` or one-shot commands; `FILE__*` reaches both (see `docs/secrets-and-restores.md`).
+
 ## 2026-10-31
 
 ### Fixed

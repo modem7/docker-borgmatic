@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg viewBox="0 0 960 600" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="stop-sequence-title stop-sequence-desc" id="stop-sequence-root">
+<title id="stop-sequence-title">What docker stop does to a backup</title>
+<desc id="stop-sequence-desc">Sequence of docker stop: Docker sends SIGTERM to s6, s6 stops cron and signals every process, borgmatic-start forwards it to borgmatic, and s6 sends SIGKILL after its kill grace time unless it was raised.</desc>
+<defs>
+      <style>#stop-sequence-root { --color-paper: #f5f5f5; --color-ink: #2d3142; --color-muted: #4f5d75; --color-accent: #bf4520;
+ --font-sans: 'Geist', system-ui, sans-serif; --font-serif: 'Instrument Serif', serif; --font-mono: 'Geist Mono', ui-monospace, monospace; }
+      #stop-sequence-root { font-family: var(--font-sans); color: var(--color-ink); }
+      #stop-sequence-root .diagram-container { width: 100%; overflow-x: auto; }</style>
+<pattern id="stop-sequence-dots" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="0.9" fill="#2d3142" fill-opacity="0.1"/></pattern>
+<marker id="stop-sequence-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker>
+<marker id="stop-sequence-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#bf4520"/></marker>
+<marker id="stop-sequence-arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/></marker>
+</defs>
+<rect width="100%" height="100%" fill="#f5f5f5"/>
+<rect width="100%" height="100%" fill="url(#stop-sequence-dots)" opacity="0.55"/>
+<line x1="120" y1="104" x2="120" y2="516" stroke="#2d3142" stroke-width="1" stroke-dasharray="3,3" stroke-opacity="0.22"/>
+<line x1="360" y1="104" x2="360" y2="516" stroke="#2d3142" stroke-width="1" stroke-dasharray="3,3" stroke-opacity="0.22"/>
+<line x1="600" y1="104" x2="600" y2="516" stroke="#2d3142" stroke-width="1" stroke-dasharray="3,3" stroke-opacity="0.22"/>
+<line x1="840" y1="104" x2="840" y2="516" stroke="#2d3142" stroke-width="1" stroke-dasharray="3,3" stroke-opacity="0.22"/>
+<rect x="356" y="148" width="8" height="364" fill="#2d3142" stroke="#4f5d75" stroke-width="0.8" fill-opacity="0.06"/>
+<rect x="596" y="236" width="8" height="276" fill="#2d3142" stroke="#4f5d75" stroke-width="0.8" fill-opacity="0.06"/>
+<rect x="836" y="264" width="8" height="248" fill="#2d3142" stroke="#4f5d75" stroke-width="0.8" fill-opacity="0.06"/>
+<rect x="316" y="344" width="556" height="124" rx="4" fill="#2d3142" stroke="#2d3142" stroke-width="1" fill-opacity="0.02" stroke-opacity="0.22"/>
+<rect x="316" y="344" width="40" height="16" rx="2" fill="#f5f5f5" stroke="#2d3142" stroke-width="1" stroke-opacity="0.22"/><text x="336" y="356" fill="#4f5d75" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.12em">ALT</text>
+<text x="328" y="372" fill="#4f5d75" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.04em">[default: 3 s grace passes first]</text>
+<text x="328" y="430" fill="#4f5d75" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.04em">[S6_KILL_GRACETIME raised, borgmatic finishes]</text>
+<line x1="324" y1="416" x2="864" y2="416" stroke="#2d3142" stroke-width="1" stroke-dasharray="4,3" stroke-opacity="0.2"/>
+<line x1="124" y1="152" x2="356" y2="152" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#stop-sequence-arrow)"/>
+<path d="M 364 180 L 404 180 L 404 208 L 364 208" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#stop-sequence-arrow)"/>
+<line x1="364" y1="240" x2="596" y2="240" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#stop-sequence-arrow)"/>
+<line x1="604" y1="268" x2="836" y2="268" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#stop-sequence-arrow)"/>
+<path d="M 836 296 L 796 296 L 796 324 L 836 324" fill="none" stroke="#4f5d75" stroke-width="1.6" stroke-dasharray="1,4" stroke-linecap="round" marker-end="url(#stop-sequence-arrow)"/>
+<line x1="364" y1="400" x2="836" y2="400" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#stop-sequence-arrow)"/>
+<line x1="836" y1="458" x2="364" y2="458" stroke="#4f5d75" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#stop-sequence-arrow)"/>
+<line x1="124" y1="496" x2="356" y2="496" stroke="#4f5d75" stroke-width="1.6" stroke-dasharray="1,4" stroke-linecap="round" marker-end="url(#stop-sequence-arrow)"/>
+<rect x="210" y="134" width="60" height="12" rx="2" fill="#f5f5f5"/><text x="240" y="143" fill="#4f5d75" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">1 SIGTERM</text>
+<rect x="412" y="186" width="71" height="12" rx="2" fill="#f5f5f5"/><text x="417" y="195" fill="#4f5d75" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="start" letter-spacing="0.08em">2 STOP CRON</text>
+<rect x="439" y="222" width="82" height="12" rx="2" fill="#f5f5f5"/><text x="480" y="231" fill="#4f5d75" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">3 TERM TO ALL</text>
+<rect x="676" y="250" width="88" height="12" rx="2" fill="#f5f5f5"/><text x="720" y="259" fill="#4f5d75" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">4 FORWARD TERM</text>
+<rect x="700" y="302" width="88" height="12" rx="2" fill="#f5f5f5"/><text x="783" y="311" fill="#4f5d75" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="end" letter-spacing="0.08em">5 UNLOCK, EXIT</text>
+<rect x="690" y="382" width="60" height="12" rx="2" fill="#f5f5f5"/><text x="720" y="391" fill="#4f5d75" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">6 SIGKILL</text>
+<rect x="453" y="440" width="54" height="12" rx="2" fill="#f5f5f5"/><text x="480" y="449" fill="#4f5d75" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">7 EXIT 0</text>
+<rect x="202" y="478" width="77" height="12" rx="2" fill="#f5f5f5"/><text x="240" y="487" fill="#4f5d75" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">8 LIMIT KILL</text>
+<rect x="40" y="48" width="160" height="56" rx="6" fill="#f5f5f5"/><rect x="40" y="48" width="160" height="56" rx="6" fill="#4f5d75" stroke="#5a6580" stroke-width="1" fill-opacity="0.10"/><rect x="48" y="56" width="28" height="12" rx="2" fill="none" stroke="#2d3142" stroke-width="0.8" stroke-opacity="0.25"/><text x="62.0" y="65" fill="#5a6580" font-size="7" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle" letter-spacing="0.08em">HOST</text><text x="120.0" y="74.0" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Docker</text><text x="120.0" y="89.0" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">stop_grace_period</text>
+<rect x="280" y="48" width="160" height="56" rx="6" fill="#f5f5f5"/><rect x="280" y="48" width="160" height="56" rx="6" fill="#2d3142" stroke="#2d3142" stroke-width="1" fill-opacity="0.03" stroke-opacity="0.3"/><text x="360.0" y="74.0" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">s6-overlay</text><text x="360.0" y="89.0" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">PID 1 · /init</text>
+<rect x="520" y="48" width="160" height="56" rx="6" fill="#f5f5f5"/><rect x="520" y="48" width="160" height="56" rx="6" fill="#2d3142" stroke="#2d3142" stroke-width="1" fill-opacity="0.03" stroke-opacity="0.3"/><text x="600.0" y="74.0" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">borgmatic-start</text><text x="600.0" y="89.0" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">bash wrapper</text>
+<rect x="760" y="48" width="160" height="56" rx="6" fill="#f5f5f5"/><rect x="760" y="48" width="160" height="56" rx="6" fill="#bf4520" stroke="#bf4520" stroke-width="1" fill-opacity="0.08"/><text x="840.0" y="74.0" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">borgmatic</text><text x="840.0" y="89.0" fill="#4f5d75" font-size="9" font-family="'Geist Mono', ui-monospace, monospace" text-anchor="middle">borg + hooks</text>
+<text x="32" y="528" fill="#4f5d75" font-size="13" font-style="italic" font-family="'Instrument Serif', serif">Message 8: Docker kills PID 1 itself once stop_grace_period runs out, so keep S6_KILL_GRACETIME below it.</text>
+<line x1="32" y1="548" x2="928" y2="548" stroke="#2d3142" stroke-width="0.8" stroke-opacity="0.1"/>
+<text x="32" y="562" fill="#4f5d75" font-size="8" font-family="'Geist Mono', ui-monospace, monospace" letter-spacing="0.18em">LEGEND</text>
+<rect x="32" y="572" width="14" height="10" rx="2" fill="#bf4520" stroke="#bf4520" stroke-width="1" fill-opacity="0.08"/>
+<text x="52" y="580" fill="#4f5d75" font-size="8.5" font-family="'Geist', system-ui, sans-serif">Backup process</text>
+<rect x="160" y="572" width="14" height="10" rx="2" fill="#2d3142" stroke="#5a6580" stroke-width="1" fill-opacity="0.06"/>
+<text x="180" y="580" fill="#4f5d75" font-size="8.5" font-family="'Geist', system-ui, sans-serif">Outside the container</text>
+<line x1="324" y1="577" x2="348" y2="577" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#stop-sequence-arrow)"/>
+<text x="356" y="580" fill="#4f5d75" font-size="8.5" font-family="'Geist', system-ui, sans-serif">Call or signal</text>
+<line x1="440" y1="577" x2="464" y2="577" stroke="#4f5d75" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#stop-sequence-arrow)"/>
+<text x="472" y="580" fill="#4f5d75" font-size="8.5" font-family="'Geist', system-ui, sans-serif">Return</text>
+<line x1="528" y1="577" x2="552" y2="577" stroke="#4f5d75" stroke-width="1.6" stroke-dasharray="1,4" stroke-linecap="round" marker-end="url(#stop-sequence-arrow)"/>
+<text x="560" y="580" fill="#4f5d75" font-size="8.5" font-family="'Geist', system-ui, sans-serif">Inferred (Docker docs, no repo file)</text>
+<rect x="736" y="569" width="4" height="16" fill="#2d3142" stroke="#4f5d75" stroke-width="0.8" fill-opacity="0.06"/>
+<text x="748" y="580" fill="#4f5d75" font-size="8.5" font-family="'Geist', system-ui, sans-serif">Active</text>
+</svg>
