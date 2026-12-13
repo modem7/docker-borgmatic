@@ -757,7 +757,6 @@ jobs:
           repositories:
             - path: /mnt/repo
               label: r
-          encryption_passphrase: ci-pass
           archive_name_format: 'sig-{now}'
           commands:
             - before: action
@@ -765,7 +764,7 @@ jobs:
               run:
                 - sleep 300
           CFG
-          docker run -d --name test-stop -e CRON=false \
+          docker run -d --name test-stop -e CRON=false -e BORG_PASSPHRASE=ci-stop-test \
             -v /tmp/sig/cfg:/etc/borgmatic.d -v /tmp/sig/repo:/mnt/repo -v /tmp/sig/src:/mnt/source:ro \
             ${{ env.IMAGE }}
           timeout 60 bash -c 'until docker exec test-stop pgrep -x crond >/dev/null 2>&1; do sleep 1; done'
