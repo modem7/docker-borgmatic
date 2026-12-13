@@ -183,6 +183,9 @@ Borgmatic will ping on start, success, and failure automatically.
 | `HEALTHCHECK_MAX_AGE` | e.g. `25h`: the health check also fails if no backup succeeded within this time | — |
 | `BORGMATIC_LOCK` | Boolean: skip a scheduled run while the previous one is still running (exit 75) | — |
 | `CRON_JITTER`, `NICE`, `IONICE` | Random start delay in seconds; `nice` value; `idle` or `best-effort:N` | — |
+| `INIT_REPO`, `ENCRYPTION` | Boolean: create the repository if missing, with this mode (default `repokey-blake2`) | — |
+| `BACKUP_ON_START` | Boolean: run one backup at container start | — |
+| `GENERATE_SSH_KEY`, `SSH_KNOWN_HOSTS`, `SSH_KEYSCAN_HOSTS`, `EXTRA_PIP`, `VALIDATE_CONFIG` | See [docs/options.md](docs/options.md) | — |
 
 Booleans accept `true`, `1`, `yes` or `on`, in any case. Failed installs are otherwise logged and cron still starts. Full reference: [docs/options.md](docs/options.md).
 
