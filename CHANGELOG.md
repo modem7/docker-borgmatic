@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
 ### Fixed
 
+- README trimmed to under Docker Hub's 25,000-byte description limit (it was 25,463, so the `pushrm-dockerhub` step failed with a 400). CI now fails if `README.md` exceeds 25,000 bytes, and runs for README changes.
 - `*_FILE` secrets (`BORG_*_FILE`, `YOUR_*_FILE`) are now expanded by `init-envfile`, together with `FILE__*`, instead of by `svc-cron`. Init scripts, `docker exec ... with-contenv` and one-shot `docker run IMAGE borgmatic ...` commands now all see them; the one-shot gap documented in 2026-12-12 is closed. `S6_CMD_WAIT_FOR_SERVICES=1` is set so that `S6_CMD_WAIT_FOR_SERVICES_MAXTIME=0` takes effect and a command waits for init to finish.
 - `Dockerfile`: `TARGETARCH` is redeclared in the final stage (the apk cache id was `apk-` without it) and the unused `TARGETVARIANT` is gone.
 - `docker-compose.yml`: `container_name` is `borgmatic`, as the README's `docker exec borgmatic ...` commands assume. `.env.template` uses `TZ=Europe/London` like the README, and the restore compose uses `${TZ}`.
