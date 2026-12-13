@@ -13,7 +13,7 @@ Optional parts are dashed. Steps 3, 4, 6 and 7 only happen if you configured the
 
 | Step | What happens | Evidence |
 | :---: | --- | --- |
-| 1 | `crond` runs the schedule. The default command is `borgmatic-start --stats -v 0 2>&1` | `svc-cron/run:75,91`, `svc-cron/run:127` |
+| 1 | `crond` runs the schedule. The default command is `borgmatic-start --stats -v 0 2>&1` | `svc-cron/run:75,91`, `svc-cron/run:138` |
 | 2 | `borgmatic-start` starts `borgmatic "$@"` in the background and `wait`s for it | `root/usr/local/bin/borgmatic-start:66-68` |
 | 3 | A `before: everything` hook runs `docker-stop.sh`, which stops every running container labelled `backup` (60 s per container) | `data/borgscripts/docker-stop.sh:29-30`, README "docker-stop.sh" |
 | 4 | borgmatic sends the Healthchecks "start" ping. **Dotted: the order relative to step 3 is not shown by any file here** | README "Healthchecks.io", [upstream hook order](https://torsion.org/borgmatic/reference/configuration/command-hooks/#order-of-execution) |

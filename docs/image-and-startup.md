@@ -25,11 +25,13 @@ Published tags are derived from `requirements.in` by the Woodpecker pipeline (`l
 | Order | Service | Type | What it does | Source |
 | :---: | --- | --- | --- | --- |
 | 1 | `init-envfile` | oneshot | Resolves secret files: for every `FILE__NAME=/path` and every `BORG_*_FILE` / `YOUR_*_FILE`, writes the file content to `/run/s6/container_environment/` and removes the pointer variable. Handles `DEBUG_SECRETS` | `init-envfile/run` |
-| 2 | `init-custom-packages` | oneshot | With `DOCKERCLI`, runs `apk add docker-cli docker-cli-compose`. With `EXTRA_PKGS`, installs those too. Three attempts each; a failure is logged and startup continues, unless `STRICT_INIT` halts it | `init-custom-packages/run:20-46`, `dependencies.d/init-envfile` |
-| 3 | `init-custom-scripts` | oneshot | Runs `/custom-cont-init.d/*.sh` in filename order. A non-zero exit logs a warning (fatal with `STRICT_INIT`) | `init-custom-scripts/run:5-26`, `dependencies.d/init-custom-packages` |
-| 4 | `init-config-end` | oneshot | Empty marker that ends init | `init-config-end/up:1`, `dependencies.d/` |
-| 5 | `svc-cron` | longrun | Prints versions, writes the crontab, then `exec`s `crond -f`. Its `finish` script holds shutdown until a running backup exits | `svc-cron/run`, `svc-cron/finish`, `dependencies.d/init-config-end` |
-| 5 | `svc-cron-log` | longrun | Prefixes every line of `svc-cron` output with a timestamp. Everything goes to Docker's log driver | `svc-cron-log/run:3-5`, `svc-cron/producer-for` |
+| 2 | `init-custom-packages` | oneshot | With `DOCKERCLI`, runs `apk add docker-cli docker-cli-compose`. With `EXTRA_PKGS`, installs those too. Three attempts each; a failure is logged and startup continues, unless `STRICT_INIT` halts it | `init-custom-packages/run:36-68`, `dependencies.d/init-envfile` |
+| 3 | `init-ssh` | oneshot | Opt-in: `GENERATE_SSH_KEY`, `SSH_KNOWN_HOSTS`, `SSH_KEYSCAN_HOSTS`. Does nothing when none is set | `init-ssh/run`, `dependencies.d/init-custom-packages` |
+| 4 | `init-custom-scripts` | oneshot | Runs `/custom-cont-init.d/*.sh` in filename order. A non-zero exit logs a warning (fatal with `STRICT_INIT`) | `init-custom-scripts/run:5-26`, `dependencies.d/init-ssh` |
+| 5 | `init-borgmatic` | oneshot | `borgmatic config validate` (log only; `VALIDATE_CONFIG=false` skips), a warning for random container hostnames, and with `INIT_REPO` a `borgmatic repo-create` | `init-borgmatic/run`, `dependencies.d/init-custom-scripts` |
+| 6 | `init-config-end` | oneshot | Empty marker that ends init | `init-config-end/up:1`, `dependencies.d/` |
+| 7 | `svc-cron` | longrun | Prints versions, writes the crontab, starts the `BACKUP_ON_START` backup if asked, then `exec`s `crond -f`. Its `finish` script holds shutdown until a running backup exits | `svc-cron/run`, `svc-cron/finish`, `dependencies.d/init-config-end` |
+| 7 | `svc-cron-log` | longrun | Prefixes every line of `svc-cron` output with a timestamp. Everything goes to Docker's log driver | `svc-cron-log/run:3-5`, `svc-cron/producer-for` |
 
 `DOCKERCLI=true` therefore installs the Docker CLI **at every container start**, not at build time. The container needs network access to an Alpine mirror at that moment.
 

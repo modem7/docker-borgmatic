@@ -16,11 +16,23 @@ Every variable this image reads. For Borg and borgmatic's own environment variab
 | `EXTRA_PKGS` | `init-custom-packages/run` | Space-separated Alpine packages, installed at every start. Entries starting with `-` are rejected |
 | `DEBUG_SECRETS` | `init-envfile/run` | Boolean. Logs whether passphrase variables are set and their length, never the values |
 | `STRICT_INIT` | `common.sh` | Boolean. Turns the logged errors below into a stop with exit code 1 |
+| `INIT_REPO` | `init-borgmatic/run` | Boolean. Runs `borgmatic repo-create --encryption $ENCRYPTION` at startup. [`repo-create`](https://torsion.org/borgmatic/reference/command-line/actions/repo-create/) does nothing when the repository already exists, but a different `ENCRYPTION` than the existing repository's is an error. Needs a valid config. Back up the key it creates |
+| `ENCRYPTION` | `init-borgmatic/run` | Mode for `INIT_REPO`, default `repokey-blake2` |
+| `VALIDATE_CONFIG` | `init-borgmatic/run` | On by default: `borgmatic config validate` at startup, errors logged (fatal with `STRICT_INIT`). `false` (or `0`, `no`, `off`) skips it. Skipped when no config file exists |
+| `BACKUP_ON_START` | `svc-cron/run` | Boolean. One backup when the container starts, using `CRON_COMMAND` or the default command, without jitter. Ignored with `CRON=false`. Combine with `BORGMATIC_LOCK` to avoid meeting a scheduled run |
+| `GENERATE_SSH_KEY` | `init-ssh/run` | Boolean. Creates `/root/.ssh/id_ed25519` if missing and prints the public key at every start |
+| `SSH_KNOWN_HOSTS` | `init-ssh/run` | Host key lines in `known_hosts` format, one per line; missing ones are appended. Pins the keys |
+| `SSH_KEYSCAN_HOSTS` | `init-ssh/run` | Space-separated `host` or `host:port`; keys are fetched with `ssh-keyscan` unless already known. Trusts the network on first use, so pin with `SSH_KNOWN_HOSTS` where it matters. Writes `/root/.ssh/known_hosts`; a `BORG_RSH` that sets another `UserKnownHostsFile` bypasses it |
+| `EXTRA_PIP` | `init-custom-packages/run` | Space-separated PyPI packages installed with `pip` at every start into the image's Python (shared with borgmatic: pin versions). No compiler is installed; add `build-base` to `EXTRA_PKGS` if a package must build |
 | `HEALTHCHECK_MAX_AGE` | `healthcheck` | Seconds, or with a suffix `s`, `m`, `h`, `d` (`25h`). The image health check then also fails when no `borgmatic-start` run has succeeded within that time. Counted from container start until the first success. Off when unset |
 | `BORGMATIC_LOCK` | `borgmatic-start` | Boolean. A run that finds another `borgmatic-start` still running logs a line and exits 75 instead of starting a second borgmatic. Per container: Borg's own repository lock still guards shared repositories |
 | `CRON_JITTER` | `borgmatic-start` | Seconds. Sleeps a random 0 to N seconds before borgmatic starts. Skipped when stdin is a terminal (`docker exec -it`) |
 | `NICE` | `borgmatic-start` | `nice` value for borgmatic, for example `10` |
 | `IONICE` | `borgmatic-start` | `idle`, `best-effort[:0-7]` or `realtime[:0-7]`, using BusyBox `ionice` |
+
+## Startup order and failures
+
+`init-envfile`, `init-custom-packages` (apk, pip), `init-ssh`, `init-custom-scripts`, `init-borgmatic`, then `crond`. Custom scripts therefore see the SSH key and installed packages, and `INIT_REPO` sees anything they set up (a mounted drive, for instance). The repository is created before the first scheduled or startup backup.
 
 ## Health check and "last success"
 
