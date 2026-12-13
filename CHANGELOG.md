@@ -30,7 +30,6 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/).
 ### Fixed
 
 - README: the Buy Me a Coffee button did not load on GitHub (the old image URL redirects, which GitHub's image proxy rejects). It is now a shields.io badge, like the others.
-
 - A failing `EXTRA_PKGS` install (bad name, no network) used to leave the container running with no `crond`, so no backup ever ran. It is now logged as an error and cron starts (or, with `STRICT_INIT`, the container stops).
 - An unavailable Docker CLI no longer breaks the version banner.
 - Unquoted `$EXTRA_PKGS` in `svc-cron/run` (ShellCheck SC2086); CI no longer excludes SC2086.
