@@ -163,6 +163,8 @@ environment:
 
 Borgmatic will ping on start, success, and failure automatically.
 
+Other built-in monitors (Uptime Kuma, ntfy, Zabbix and more) are listed in [docs/guides.md](docs/guides.md#monitoring).
+
 ---
 
 ## Environment variables
@@ -380,6 +382,8 @@ commands:
 ```
 
 Using `states: [finish, fail]` on the start command ensures containers are never left stopped, even if the backup fails.
+
+To avoid mounting the raw socket, point `DOCKER_HOST` at a socket proxy ([example](docs/guides.md#docker-access-without-the-raw-socket)).
 
 Without Docker CLI you can still stop and start containers by sending `POST /containers/<name>/stop` and `/start` to the Docker socket (for example with `nc local:/var/run/docker.sock 80`).
 
