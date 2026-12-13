@@ -757,7 +757,6 @@ jobs:
           repositories:
             - path: /mnt/repo
               label: r
-          encryption_passphrase: ci-pass
           archive_name_format: 'sig-{now}'
           commands:
             - before: action
@@ -765,7 +764,7 @@ jobs:
               run:
                 - sleep 300
           CFG
-          docker run -d --name test-stop -e CRON=false \
+          docker run -d --name test-stop -e CRON=false -e BORG_PASSPHRASE=ci-stop-test \
             -v /tmp/sig/cfg:/etc/borgmatic.d -v /tmp/sig/repo:/mnt/repo -v /tmp/sig/src:/mnt/source:ro \
             ${{ env.IMAGE }}
           timeout 60 bash -c 'until docker exec test-stop pgrep -x crond >/dev/null 2>&1; do sleep 1; done'
@@ -797,11 +796,10 @@ jobs:
           repositories:
             - path: /mnt/repo
               label: r
-          encryption_passphrase: ci-pass
           CFG
           vols="-v /tmp/su/cfg:/etc/borgmatic.d -v /tmp/su/repo:/mnt/repo -v /tmp/su/src:/mnt/source:ro"
           # First start creates the repository and runs one backup
-          docker run -d --name test-startup $vols -e INIT_REPO=true -e BACKUP_ON_START=true \
+          docker run -d --name test-startup $vols -e BORG_PASSPHRASE=ci-start-test -e INIT_REPO=true -e BACKUP_ON_START=true \
             -e CRON="0 3 * * *" ${{ env.IMAGE }}
           timeout 90 bash -c 'until docker logs test-startup 2>&1 | grep -q "Archive name:"; do sleep 1; done'
           logs=$(docker logs test-startup 2>&1)
@@ -810,7 +808,7 @@ jobs:
           echo "$logs" | grep -q "looks like a random container ID" || { echo "Hostname warning missing"; exit 1; }
           docker rm -f test-startup
           # Second start with an existing repository must not fail
-          docker run -d --name test-startup2 $vols -e INIT_REPO=true -e STRICT_INIT=true \
+          docker run -d --name test-startup2 $vols -e BORG_PASSPHRASE=ci-start-test -e INIT_REPO=true -e STRICT_INIT=true \
             -e CRON=false ${{ env.IMAGE }}
           timeout 60 bash -c 'until docker logs test-startup2 2>&1 | grep -q "crond (busybox"; do sleep 1; done'
           docker logs test-startup2 2>&1 | grep -q "INIT_REPO: done" || { echo "Second INIT_REPO failed"; exit 1; }
