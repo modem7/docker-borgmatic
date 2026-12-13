@@ -11,6 +11,11 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/).
 - Startup checks that only log: `TZ` not a known zone, `CRON_COMMAND` set without `CRON`, multi-line `CRON_COMMAND`, `EXTRA_CRON` lines without a valid schedule.
 - `apk add` is tried three times before giving up.
 
+- Image `HEALTHCHECK`: healthy while `crond` runs. Optional `HEALTHCHECK_MAX_AGE` (for example `25h`) also requires a successful `borgmatic-start` run within that time; the time is stored in `/root/.local/state/borgmatic/last-success`.
+- `BORGMATIC_LOCK=true`: a `borgmatic-start` run exits 75 instead of overlapping a still-running one.
+- `CRON_JITTER` (random delay in seconds), `NICE` and `IONICE` for borgmatic runs started by `borgmatic-start`.
+- CI: a test of the real `docker stop` path with a backup running.
+
 ### Changed
 
 - One boolean parser for every on/off option: `true`, `1`, `yes`, `on`, any case. `DOCKERCLI` used to accept only `true`, and `DEBUG_SECRETS` only `true` or `1`; both now accept the full set. Values that were off stay off.

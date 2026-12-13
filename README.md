@@ -180,6 +180,9 @@ Borgmatic will ping on start, success, and failure automatically.
 | `EXTRA_PKGS` | Space-separated Alpine packages to install at startup | — |
 | `DEBUG_SECRETS` | Boolean: log whether the passphrase variables are set, and their length (never the values) | — |
 | `STRICT_INIT` | Boolean: a failed package install, invalid `CRON`, missing secret file or failing init script stops the container with exit code 1 | — |
+| `HEALTHCHECK_MAX_AGE` | e.g. `25h`: the health check also fails if no backup succeeded within this time | — |
+| `BORGMATIC_LOCK` | Boolean: skip a scheduled run while the previous one is still running (exit 75) | — |
+| `CRON_JITTER`, `NICE`, `IONICE` | Random start delay in seconds; `nice` value; `idle` or `best-effort:N` | — |
 
 Booleans accept `true`, `1`, `yes` or `on`, in any case. Failed installs are otherwise logged and cron still starts. Full reference: [docs/options.md](docs/options.md).
 
