@@ -33,15 +33,18 @@ steps:
 
   # Publishing is gated on the GitHub Actions "Docker CI" run for this commit
   # (lint, build, tests, vulnerability scan): this pipeline fails, and nothing
-  # is pushed, if that run failed or never started. Polls the public GitHub API
-  # without a token, so the interval is long to stay under the 60 requests/hour
-  # unauthenticated limit.
+  # is pushed, if that run failed or never started. Polls the GitHub API. With
+  # the optional github_token secret (any token, no scopes needed for a public
+  # repo) it polls every 15s under the 5,000 requests/hour limit; without it,
+  # it polls every 90s to stay under the 60 requests/hour unauthenticated limit.
   - name: wait-for-ci
     image: alpine
     environment:
-      POLL: "90"
+      GITHUB_TOKEN:
+        from_secret: github_token
     commands:
       - apk add --no-cache curl jq >/dev/null
+      - if [ -n "$GITHUB_TOKEN" ]; then export POLL=15; else export POLL=90; fi
       - sh scripts/wait-for-ci.sh "$CI_REPO" "$CI_COMMIT_SHA"
 
   - name: build-and-push
