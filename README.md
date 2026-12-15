@@ -662,10 +662,10 @@ volumes:
   - /opt/docker/mystack/.env:/mnt/source/docker/.env:ro
 ```
 
-Then include `/mnt/source/docker` in your `source_directories`. This ensures your Docker stack definition is included in every backup alongside your data.
+Then include `/mnt/source/docker` in your `source_directories`.
 
 ---
 
 ## Licence
 
-This project is a fork of [borgmatic-collective/docker-borgmatic](https://github.com/borgmatic-collective/docker-borgmatic), which packages [borgmatic](https://torsion.org/borgmatic/) ([source](https://github.com/borgmatic-collective/borgmatic)). Both are licensed under the [GNU General Public License v3.0](https://www.gnu.org/licenses/gpl-3.0.html), and so is this fork. See [LICENSE](LICENSE).
+GPL-3.0, like upstream [docker-borgmatic](https://github.com/borgmatic-collective/docker-borgmatic) and [borgmatic](https://torsion.org/borgmatic/). See [LICENSE](LICENSE).
