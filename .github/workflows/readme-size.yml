@@ -1,0 +1,31 @@
+name: README size
+
+on:
+  push:
+    paths:
+      - README.md
+      - .github/workflows/readme-size.yml
+  pull_request:
+    paths:
+      - README.md
+      - .github/workflows/readme-size.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  readme-size:
+    name: Check README fits Docker Hub's description limit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check size
+        run: |
+          size=$(wc -c < README.md)
+          echo "README.md is ${size} bytes (limit 25000)"
+          if [ "$size" -gt 25000 ]; then
+            echo "::error file=README.md::README.md is ${size} bytes; Docker Hub rejects descriptions over 25000 bytes"
+            exit 1
+          fi

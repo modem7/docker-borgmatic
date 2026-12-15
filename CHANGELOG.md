@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
 ### Changed
 
+- The README size check (25,000-byte Docker Hub limit) moved from the `CI.yml` lint job into its own `readme-size.yml` workflow, so README-only changes no longer run the build, test and scan jobs.
 - Licence changed from MIT to GPL-3.0 to match the upstream projects ([borgmatic-collective/docker-borgmatic](https://github.com/borgmatic-collective/docker-borgmatic) and borgmatic). `LICENCE.txt` is now `LICENSE`.
 
 ### Added
