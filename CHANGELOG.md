@@ -5,6 +5,10 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
 ## Unreleased
 
+### Changed
+
+- Licence changed from MIT to GPL-3.0 to match the upstream projects ([borgmatic-collective/docker-borgmatic](https://github.com/borgmatic-collective/docker-borgmatic) and borgmatic). `LICENCE.txt` is now `LICENSE`.
+
 ### Added
 
 - `STRICT_INIT` (boolean): a failed package install, invalid `CRON`/`EXTRA_CRON` schedule, missing secret file or failing custom init script stops the container with exit code 1. Off by default. See `docs/options.md`.
