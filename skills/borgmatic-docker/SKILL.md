@@ -28,7 +28,7 @@ docker run --rm --network none -v <project>:/project:ro -v <skill>/scripts:/help
 
 It looks for hooks that stop containers on non-backup commands or do not restart them after a failure, compose and `include:` files that hooks need but the container cannot see, disabled SSH host key checking, and passphrases written in files.
 
-Exit 0: none of those found. Exit 1: problems found. Exit 2: it could not check everything. Read the `not checked:` lines and say so; never report that as a pass. It does not prove the backups work: only a test restore does.
+Exit 0: no problems found; a passphrase in a file is only noted. Exit 1: problems found. Exit 2: it could not check everything. Read the `not checked:` lines and say so; never report that as a pass. It does not prove the backups work: only a test restore does.
 
 ## Run borgmatic safely
 
@@ -43,7 +43,7 @@ docker exec borgmatic borgmatic repo-list --commands '[]'
 That does **not** clear two kinds of hook, so read every config file first:
 
 - `commands:` under an entry in `repositories:`.
-- The old options `before_actions` and `after_actions`, which run on every action. (`before_backup` and `before_everything` run only for `create`.)
+- The old hook options. `before_actions` and `after_actions` run on every action, `before_extract` on `extract`, `before_check` on `check` and `on_error` after a failure. (`before_backup` and `before_everything` run only for `create`.)
 
 If either is there, say what will run and get the user's yes. Other settings also run programs (`encryption_passcommand`, `ssh_command`, `local_path`, `*_command`), and `zfs:`, `btrfs:` or `lvm:`, even empty, make `create` take and remove snapshots. A manual `create`, `prune`, `compact` or `check` also pings the configured monitors.
 

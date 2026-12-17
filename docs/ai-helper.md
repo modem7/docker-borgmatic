@@ -14,7 +14,7 @@ Nothing else is installed. The checker uses the Python and YAML library inside `
 Copy the folder into your tool's skills directory. For Claude Code:
 
 ```bash
-git clone --depth 1 https://github.com/modem7/docker-borgmatic.git /tmp/docker-borgmatic && mkdir -p ~/.claude/skills && cp -r /tmp/docker-borgmatic/skills/borgmatic-docker ~/.claude/skills/
+d=$(mktemp -d) && git clone --depth 1 https://github.com/modem7/docker-borgmatic.git "$d" && mkdir -p ~/.claude/skills && cp -r "$d/skills/borgmatic-docker" ~/.claude/skills/
 ```
 
 Many other tools, including Codex, read `~/.agents/skills/` instead; check your tool's documentation. To update, remove the installed folder and copy it again. Then ask, for example, "check my borgmatic setup".
@@ -29,7 +29,7 @@ It reads files only, in a container with no network and no Docker socket, and do
 
 The safety rules in the skill are instructions to the agent, not a sandbox. Your agent runs commands with your permissions, so keep its permission prompts on and read what you approve. Whatever the agent reads goes to your AI provider, which includes config files and logs if you let it read them.
 
-Two things were tested against borgmatic 2.2.2, and CI repeats the test when the skill or the pinned requirements change:
+Two things were tested against borgmatic 2.2.2, and CI repeats the test when the skill or the image changes:
 
-- `repo-list`, `list`, `info` and `config show` run your `commands:` hooks. `--commands '[]'` skips the top-level ones, but not per-repository `commands:` or `before_actions`/`after_actions`.
+- `repo-list`, `list`, `info` and `config show` run your `commands:` hooks. `--commands '[]'` skips the top-level ones, but not per-repository `commands:` or the old `before_actions`-style options.
 - `config show` prints the passphrase.
