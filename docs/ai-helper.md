@@ -31,5 +31,5 @@ The safety rules in the skill are instructions to the agent, not a sandbox. Your
 
 Two things were tested against borgmatic 2.2.2, and CI repeats the test when the skill or the image changes:
 
-- `repo-list`, `list`, `info` and `config show` run your `commands:` hooks. `--commands '[]'` skips the top-level ones, but not per-repository `commands:` or the old `before_actions`-style options.
+- `repo-list` and `config show` run your `commands:` hooks (so do `list` and `info`, checked by hand but not in CI). `--commands '[]'` skips the top-level ones, but not per-repository `commands:` or the old `before_actions`-style options.
 - `config show` prints the passphrase.
