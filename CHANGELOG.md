@@ -5,6 +5,10 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
 ## Unreleased
 
+### Added
+
+- SSH host key warnings: at startup and before every `borgmatic` run, a warning when strict host key checking is off for a remote repository, or when the server's host key does not match `known_hosts`. The container turns unhealthy until a later check passes (`SSH_HOST_KEY_HEALTHCHECK=false` to opt out), and `SSH_HOST_KEY_NOTIFY_URL` sends an Apprise message. Backups still run unless `SSH_HOST_KEY_CHECK=fail`. See `docs/options.md`.
+
 ### Changed
 
 - Container stop/start examples use `before: configuration` / `after: configuration` with `when: [create]`, so `borgmatic repo-list` and other non-backup commands no longer restart containers. If you copied the old `everything` hooks, update your config: they also leave containers stopped when the stop hook fails.
