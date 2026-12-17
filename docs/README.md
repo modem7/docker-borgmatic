@@ -6,6 +6,7 @@ The [project README](../README.md) is the quick reference. These pages go deeper
 | --- | --- |
 | [Image and startup](image-and-startup.md) | How the image is built, what starts in what order, scheduling, and what the container touches (diagram) |
 | [Environment options](options.md) | Every variable the image reads, boolean parsing, `STRICT_INIT` and failure handling |
+| [SSH host key warnings](ssh-host-keys.md) | What is checked, the three settings, and what to do when a server's key changes |
 | [Guides](guides.md) | Docker socket proxy, container stop and start hooks, borgmatic's monitoring hooks, Apprise from the environment, snapshot tooling |
 | [A backup run](backup-run.md) | One scheduled run in time order (diagram), hooks, Docker CLI support, failure handling, and what `docker stop` really does (diagram) |
 | [AI helper](ai-helper.md) | A skill for AI coding agents, with a read-only setup checker |
