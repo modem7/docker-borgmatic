@@ -201,6 +201,17 @@ def write_state(name, problems):
         pass  # only the health check depends on it
 
 
+def prune_state(names):
+    """Forget repositories that are no longer configured."""
+    keep = {os.path.basename(state_file(name)) for name in names}
+    try:
+        for entry in os.listdir(STATE_DIR):
+            if entry not in keep:
+                os.remove(os.path.join(STATE_DIR, entry))
+    except OSError:
+        pass
+
+
 def check(name, argv):
     problems = []
     reason = disabled_reason(argv)
@@ -250,8 +261,13 @@ def main():
     elif skip_run(args):
         return 0
 
+    configs = load_configs(args)
+    found = targets(configs)
+    if configs and not config_arguments(args):
+        prune_state(found)
+
     problems = []
-    for name, argv in targets(load_configs(args)).items():
+    for name, argv in found.items():
         problems += check(name, argv)
     if not problems:
         return 0

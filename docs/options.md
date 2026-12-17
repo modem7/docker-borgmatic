@@ -46,14 +46,15 @@ With `StrictHostKeyChecking no`, ssh connects even when the server's host key ha
 
 It runs at startup and before every run that goes through `borgmatic`, including cron jobs that call `borgmatic` directly. A problem is logged as `[ssh-check] WARNING`, sent to `SSH_HOST_KEY_NOTIFY_URL` if set, and makes the [health check](#health-check-and-last-success) fail until a later check passes. To re-check after fixing it: `docker exec borgmatic ssh-host-key-check`.
 
-Backups are not stopped. With `SSH_HOST_KEY_CHECK=fail`, a run with a problem exits 78 and borgmatic is not started, so borgmatic's own `fail` hooks do not fire: use the notification URL or monitor the health check. Startup never stops the container, with or without `STRICT_INIT`.
+Backups are not stopped. With `SSH_HOST_KEY_CHECK=fail`, a run with a problem exits 78 and borgmatic is not started, so borgmatic's own `fail` hooks do not fire: use the notification URL or monitor the health check. `INIT_REPO` is not blocked. Startup never stops the container, with or without `STRICT_INIT`.
 
 The fix for a disabled check is `StrictHostKeyChecking accept-new` (or `yes`, with the key pinned through `SSH_KNOWN_HOSTS`). ssh then refuses a changed key, the backup fails and your borgmatic `fail` hooks run.
 
 Limits:
 
 - Each check opens one extra connection per repository. The server may log it as a connection closed before authentication.
-- Nothing is reported when the server cannot be reached (an earlier finding is kept) or has no entry in `known_hosts` yet.
+- A key change cannot be detected when the server cannot be reached (an earlier finding still counts) or has no entry in `known_hosts` yet. The checking-off warning still appears.
+- After an upgrade, a container with checking off turns unhealthy. With a tool that restarts unhealthy containers that becomes a restart loop (and `BACKUP_ON_START` backs up each time): fix the SSH setting or set `SSH_HOST_KEY_HEALTHCHECK=false`.
 - An SSH command other than plain `ssh` (`sshpass`, a script) is not checked, and a note says so. Jump hosts are not checked.
 - Only repositories in the config are checked, not one given just on the command line.
 

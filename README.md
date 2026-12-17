@@ -189,7 +189,8 @@ Other built-in monitors (Uptime Kuma, ntfy, Zabbix and more) are listed in [docs
 | `CRON_JITTER`, `NICE`, `IONICE` | Random start delay in seconds; `nice` value; `idle` or `best-effort:N` | — |
 | `INIT_REPO`, `ENCRYPTION` | Boolean: create the repository if missing, with this mode (default `repokey-blake2`) | — |
 | `BACKUP_ON_START` | Boolean: run one backup at container start | — |
-| `SSH_HOST_KEY_*`, `GENERATE_SSH_KEY`, `SSH_KNOWN_HOSTS`, `SSH_KEYSCAN_HOSTS`, `EXTRA_PIP`, `VALIDATE_CONFIG` | See [docs/options.md](docs/options.md) | — |
+| `SSH_HOST_KEY_CHECK` | `warn`, `fail`, `off`: [changed or unchecked host keys](docs/options.md#ssh-host-key-warnings) make the container unhealthy | `warn` |
+| `GENERATE_SSH_KEY`, `SSH_KNOWN_HOSTS`, `SSH_KEYSCAN_HOSTS`, `EXTRA_PIP`, `VALIDATE_CONFIG` | See [docs/options.md](docs/options.md) | — |
 
 Booleans accept `true`, `1`, `yes` or `on`, in any case. Failed installs are otherwise logged and cron still starts. Full reference: [docs/options.md](docs/options.md).
 
