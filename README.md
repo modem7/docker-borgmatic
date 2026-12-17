@@ -425,7 +425,7 @@ docker compose -f docker-compose.yml -f docker-compose.restore.yml run --rm borg
   borgmatic extract --archive latest --path mnt/source/path/to/file --destination /mnt/restore
 ```
 
-Archive names include the hostname by default (`{hostname}-{now}`), so `--archive latest` only finds archives created under the same hostname. The restore service sets `hostname: borgmatic` to match the main service. If you changed `hostname` in your main compose file, change it here too, or make borgmatic independent of it by setting `archive_hostname: borgmatic` (Borg 1.4.5+) in your borgmatic config, or by using an explicit `archive_name_format` as in the example configs.
+Archive names include the hostname by default (`{hostname}-{now}`), so `--archive latest` only finds archives made under the same hostname. The restore service sets `hostname: borgmatic` to match the main service: change both together, or set `archive_hostname: borgmatic` (Borg 1.4.5+) or an explicit `archive_name_format`.
 
 Drop `--path` to extract the whole archive, or repeat it for several paths. Omit `--destination` and files are extracted into the container's working directory instead of `BORG_RESTORE`, so always set it. `--archive` takes `latest`, an archive name, or a hash; list archives with `borgmatic repo-list`.
 

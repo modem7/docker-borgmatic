@@ -785,12 +785,16 @@ jobs:
           repositories:
             - path: /mnt/repo
               label: r
+          keep_daily: 7
           CFG
           vols="-v /tmp/su/cfg:/etc/borgmatic.d -v /tmp/su/repo:/mnt/repo -v /tmp/su/src:/mnt/source:ro"
           # First start creates the repository and runs one backup
           docker run -d --name test-startup $vols -e BORG_PASSPHRASE=ci-start-test -e INIT_REPO=true -e BACKUP_ON_START=true \
             -e CRON="0 3 * * *" ${{ env.IMAGE }}
           timeout 90 bash -c 'until docker logs test-startup 2>&1 | grep -q "Archive name:"; do sleep 1; done'
+          # "Archive name:" comes before prune, compact and check: wait for the
+          # whole run, or removing the container can leave the repository locked
+          timeout 90 bash -c 'until docker exec test-startup test -f /root/.local/state/borgmatic/last-success; do sleep 1; done'
           logs=$(docker logs test-startup 2>&1)
           echo "$logs" | grep -q "INIT_REPO: done" || { echo "INIT_REPO did not finish"; exit 1; }
           echo "$logs" | grep -q "borgmatic config validate: OK" || { echo "Validation line missing"; exit 1; }
@@ -799,7 +803,8 @@ jobs:
           # Second start with an existing repository must not fail
           docker run -d --name test-startup2 $vols -e BORG_PASSPHRASE=ci-start-test -e INIT_REPO=true -e STRICT_INIT=true \
             -e CRON=false ${{ env.IMAGE }}
-          timeout 60 bash -c 'until docker logs test-startup2 2>&1 | grep -q "crond (busybox"; do sleep 1; done'
+          timeout 60 bash -c 'until docker logs test-startup2 2>&1 | grep -q "crond (busybox"; do sleep 1; done' ||
+            { docker logs test-startup2; exit 1; }
           docker logs test-startup2 2>&1 | grep -q "INIT_REPO: done" || { echo "Second INIT_REPO failed"; exit 1; }
 
       - name: Invalid borgmatic config is reported at startup
@@ -875,6 +880,12 @@ jobs:
           [ "$rc" = 0 ] || fail "clean backup failed"
           echo "$out" | grep -q "ssh-check" && fail "warned with nothing wrong"
           docker exec test-hk healthcheck || fail "unhealthy with nothing wrong"
+
+          # The check reads the config on every call, so it must not run the user's hooks
+          docker exec test-hk sh -c 'printf "commands:\n  - before: configuration\n    run: [touch /tmp/hook-ran]\n  - before: repository\n    run: [touch /tmp/hook-ran]\n" >> /etc/borgmatic.d/config.yaml'
+          docker exec test-hk ssh-host-key-check
+          docker exec test-hk test -e /tmp/hook-ran && fail "the host key check ran the user's hooks"
+          docker exec test-hk sed -i '/^commands:/,$d' /etc/borgmatic.d/config.yaml
 
           # Checking turned off
           ssh_config 'Host *\n  StrictHostKeyChecking no\n'
