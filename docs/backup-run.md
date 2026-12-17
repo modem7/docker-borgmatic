@@ -6,10 +6,10 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="diagrams/run-lifecycle-dark.svg">
-  <img src="diagrams/run-lifecycle.svg" alt="Sequence diagram of one scheduled backup run. crond starts borgmatic-start, which runs borgmatic in the background. borgmatic pings monitoring, stops labelled containers through the Docker socket, dumps databases and creates the archive, then sends a finish ping or failure alerts, starts the containers again and returns its exit code." width="960">
+  <img src="diagrams/run-lifecycle.svg" alt="Sequence diagram of one scheduled backup run. crond starts borgmatic-start, which runs borgmatic in the background. borgmatic pings monitoring, stops labelled containers through the Docker socket, dumps databases and creates the archive, then starts the containers again, sends a finish ping or failure alerts and returns its exit code." width="960">
 </picture>
 
-Optional parts are dashed. Steps 3, 4, 6 and 7 only happen if you configured them.
+Optional parts are dashed. Steps 3, 4, 6, 7 and 8 only happen if you configured them.
 
 | Step | What happens | Evidence |
 | :---: | --- | --- |
@@ -18,16 +18,16 @@ Optional parts are dashed. Steps 3, 4, 6 and 7 only happen if you configured the
 | 3 | borgmatic sends the Healthchecks "start" ping | README "Healthchecks.io", [upstream hook order](https://torsion.org/borgmatic/reference/configuration/command-hooks/#order-of-execution), borgmatic 2.2.2 `commands/borgmatic.py` |
 | 4 | A `before: configuration` hook with `when: [create]` runs `docker-stop.sh`, which stops every running container labelled `backup` (60 s per container) | `data/borgscripts/docker-stop.sh`, README "docker-stop.sh" |
 | 5 | Database dumps (`postgresql_databases` and friends) and `borg create`, then prune and check as configured | README "Native database backup", [upstream backup your databases](https://torsion.org/borgmatic/how-to/backup-your-databases/) |
-| 6 | On success: a finish ping, plus Apprise if `states` includes `finish` | README "Healthchecks.io" and "Notifications with Apprise" |
-| 7 | On error: a fail ping and Apprise alerts, plus any `after` hook whose `states` include `fail` | README "Notifications with Apprise", `data/borgscripts/docker-start.sh:12-20` |
-| 8 | `after: configuration` with `when: [create]` and `states: [finish, fail]` runs `docker-start.sh`, which restarts the compose stack with `docker compose start` | `data/borgscripts/docker-start.sh:12-20,31` |
+| 6 | `after: configuration` with `when: [create]` and `states: [finish, fail]` runs `docker-start.sh`, which restarts the compose stack with `docker compose start` | `data/borgscripts/docker-start.sh:12-20,31`, borgmatic 2.2.2 `commands/borgmatic.py` |
+| 7 | On success: a finish ping, plus Apprise if `states` includes `finish` | README "Healthchecks.io" and "Notifications with Apprise" |
+| 8 | On error: a fail ping and Apprise alerts | README "Notifications with Apprise" |
 | 9 | borgmatic exits and `borgmatic-start` ends with borgmatic's exit status (and records the success time for `HEALTHCHECK_MAX_AGE`) | `root/usr/local/bin/borgmatic-start:66-83` |
 
 Upstream owns the hook semantics: the [command hooks reference](https://torsion.org/borgmatic/reference/configuration/command-hooks/) lists the order of execution and the `states` filter, and [monitor your backups](https://torsion.org/borgmatic/how-to/monitor-your-backups/) and the [Healthchecks reference](https://torsion.org/borgmatic/reference/configuration/monitoring/healthchecks/) cover the pings.
 
 ### Where failure goes
 
-- A failure during the backup (steps 5-7) sends the fail ping and runs `after` hooks whose `states` include `fail`. That is why the shipped example wires `docker-start.sh` to `[finish, fail]`: containers must not stay stopped after a failed backup.
+- A failure during the backup (step 5) sends the fail ping and runs `after` hooks whose `states` include `fail`. That is why the shipped example wires `docker-start.sh` to `[finish, fail]`: containers must not stay stopped after a failed backup.
 - A failing `docker-stop.sh` in a `before: configuration` hook also sends the fail ping and still runs the matching `after: configuration` hooks, so containers that did stop are started again.
 - **`before: everything` hooks are different, so the examples do not use them.** If one fails, borgmatic returns without running the `after: everything` hooks, and Healthchecks receives no fail ping (borgmatic 2.2.2 `commands/borgmatic.py`).
 - Soft failure: a `before` hook that exits 75 skips the run without raising an error (README "Soft failure for intermittent targets").

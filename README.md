@@ -18,7 +18,7 @@ Includes [Borg](https://github.com/borgbackup/borg), [Borgmatic](https://github.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/modem7/docker-borgmatic/master/docs/diagrams/run-lifecycle-dark.svg">
-  <img src="https://raw.githubusercontent.com/modem7/docker-borgmatic/master/docs/diagrams/run-lifecycle.svg" alt="Sequence diagram of one scheduled backup run: crond starts borgmatic-start, which runs borgmatic; borgmatic pings monitoring, stops labelled containers through the Docker socket, dumps databases and creates the archive, sends a finish ping or failure alerts, starts the containers again and returns its exit code." width="960">
+  <img src="https://raw.githubusercontent.com/modem7/docker-borgmatic/master/docs/diagrams/run-lifecycle.svg" alt="Sequence diagram of one scheduled backup run: crond starts borgmatic-start, which runs borgmatic; borgmatic pings monitoring, stops labelled containers through the Docker socket, dumps databases and creates the archive, starts the containers again, sends a finish ping or failure alerts and returns its exit code." width="960">
 </picture>
 
 Dashed parts are optional. Step-by-step evidence, the `docker stop` behaviour, secrets and restores are in [docs/](docs/README.md).
