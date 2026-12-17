@@ -1,0 +1,34 @@
+name: Skill
+
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - skills/**
+      - scripts/test-skill.sh
+      - .github/workflows/skill.yml
+      - requirements.txt
+  pull_request:
+    paths:
+      - skills/**
+      - scripts/test-skill.sh
+      - .github/workflows/skill.yml
+      - requirements.txt
+
+permissions:
+  contents: read
+
+jobs:
+  test-skill:
+    name: Test the borgmatic-docker skill
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Shellcheck
+        run: shellcheck scripts/test-skill.sh
+      - name: Pull image
+        run: docker pull modem7/borgmatic-docker:latest
+      - name: Run skill test
+        run: scripts/test-skill.sh modem7/borgmatic-docker:latest
