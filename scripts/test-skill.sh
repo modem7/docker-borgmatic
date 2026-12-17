@@ -73,7 +73,8 @@ secret_apprise="APPRISE-marker-91c2"
 secret_rsh="RSH-marker-55d0"
 secret_hook="HOOKTEXT-marker-0b6e"
 secret_broken="BROKEN-marker-c4e8"
-secrets=("$secret_pass" "$secret_apprise" "$secret_rsh" "$secret_hook" "$secret_broken")
+secret_token="TOKEN-marker-3e19"
+secrets=("$secret_pass" "$secret_apprise" "$secret_rsh" "$secret_hook" "$secret_broken" "$secret_token")
 
 # ---- (a) checker fixtures ------------------------------------------------
 
@@ -340,12 +341,27 @@ before_backup:
     - /borgscripts/docker-stop.sh
 after_backup:
     - /borgscripts/docker-start.sh
-before_everything:
-    - docker pause app
-after_everything:
-    - docker unpause app
 EOF
-expect "legacy before_backup and before_everything are create-only" "$d" 0 "No problems found"
+expect "legacy before_backup with after_backup is fine" "$d" 0 "No problems found"
+
+d="$(new_case a-wrapper-options)"
+set_commands "$d" <<'EOF'
+commands:
+    - before: action
+      when: [create]
+      run:
+          - ionice -c 3 nice -n 10 docker stop app
+    - before: action
+      when: [create]
+      run:
+          - bash -o pipefail /borgscripts/docker-stop.sh
+EOF
+expect "Stop behind wrapper options is seen" "$d" 1 \
+  "commands[0] (before: action): stops containers, but no after hook starts them again"
+if ! grep -qF "commands[1] (before: action): stops containers (via /borgscripts/docker-stop.sh), but no after hook" <<<"$out"; then
+  err "Stop behind shell options (bash -o pipefail) not seen."
+  echo "$out"
+fi
 
 stage "Checker: B, containers left stopped"
 d="$(new_case b-no-fail)"
@@ -397,11 +413,63 @@ on_error:
 EOF
 expect "B: legacy on_error only" "$d" 1 "only an error hook starts them"
 
+d="$(new_case b-everything)"
+set_commands "$d" <<'EOF'
+commands:
+    - before: everything
+      when: [create]
+      run:
+          - docker pause app
+    - after: everything
+      when: [create]
+      run:
+          - docker unpause app
+EOF
+expect "B: stop at the everything level" "$d" 1 \
+  "commands[0] (before: everything): stops containers at the everything level"
+
+d="$(new_case b-legacy-everything)"
+set_commands "$d" <<'EOF'
+before_everything:
+    - docker pause app
+after_everything:
+    - docker unpause app
+EOF
+expect "B: legacy before_everything" "$d" 1 \
+  "before_everything: stops containers at the everything level"
+
 stage "Checker: C, things the borgmatic container cannot see"
 d="$(new_case c-project-unmounted)"
 sed -i 's|/opt/stack"|/opt/elsewhere"|' "$d/data/borgscripts/docker-start.sh"
 expect "C: compose project not mounted (script variable)" "$d" 1 \
-  "via /borgscripts/docker-start.sh: compose project /opt/elsewhere is not mounted"
+  "via /borgscripts/docker-start.sh: compose project <a path set by a variable> is not mounted"
+
+d="$(new_case c-stack-compose-file)"
+printf 'COMPOSE_FILE=compose.yaml:../shared-out/extra.yml\n' >"$d/stack/.env"
+expect "C: stack .env COMPOSE_FILE not mounted" "$d" 1 \
+  "/opt/shared-out/extra.yml (compose file used by"
+
+d="$(new_case c-stack-override)"
+printf 'services:\n  app:\n    env_file: /srv/over.env\n' >"$d/stack/compose.override.yaml"
+expect "C: override file beside the compose file" "$d" 1 \
+  "/srv/over.env (env_file of service app"
+
+d="$(new_case c-no-leak)"
+# shellcheck disable=SC2016
+sed -i 's|      - DOCKERCLI=true|      - DOCKERCLI=true\n      - HC_TOKEN=${HC_TOKEN}|' "$d/docker-compose.yml"
+printf 'HC_TOKEN=%s\n' "$secret_token" >>"$d/.env"
+set_commands "$d" <<'EOF'
+commands:
+    - before: configuration
+      when: [create]
+      run:
+          - 'sh -ec "curl -fsS -u a:${HC_TOKEN} https://hc.example.invalid/ping"'
+          - 'bash -eo pipefail -c "echo ${HC_TOKEN}"'
+          - ~/bin/ping-${HC_TOKEN}.sh
+          - /opt/ping-${HC_TOKEN}.sh
+EOF
+expect "C: variable paths are not printed" "$d" 1 \
+  "run[3]: runs <a path set by a variable>, which is not mounted"
 
 d="$(new_case c-include-unmounted)"
 cat >>"$d/stack/compose.yaml" <<'EOF'
@@ -460,12 +528,28 @@ d="$(new_case d-ssh-config)"
 printf 'Host *\n    StrictHostKeyChecking no\n' >"$d/data/.ssh/config"
 expect "D: ssh config file" "$d" 1 "data/.ssh/config (mounted at /root/.ssh/config) turns off"
 
+d="$(new_case d-ssh-config-tab)"
+printf 'Host *\n\tStrictHostKeyChecking\tno\n' >"$d/data/.ssh/config"
+expect "D: ssh config file with a tab" "$d" 1 "data/.ssh/config (mounted at /root/.ssh/config) turns off"
+
+d="$(new_case d-repo-ssh-command)"
+sed -i 's|^      label: local$|      label: local\n      ssh_command: ssh -o StrictHostKeyChecking=no|' \
+  "$d/data/borgmatic.d/config.yaml"
+expect "D: per-repository ssh_command" "$d" 1 \
+  "config.yaml: repositories[0].ssh_command turns off SSH host key checking"
+
 stage "Checker: notes, not checked and safe errors"
 d="$(new_case e-literal)"
 sed -i "s|^ssh_command:|encryption_passphrase: \"$secret_pass\"\nssh_command:|" \
   "$d/data/borgmatic.d/config.yaml"
 expect "E: literal encryption_passphrase is a note only" "$d" 0 \
   "note [E] data/borgmatic.d/config.yaml: encryption_passphrase"
+
+# A reused anchor makes ruamel warn, quoting the source line.
+d="$(new_case reused-anchor)"
+printf 'encryption_passphrase: &dup "%s"\nunused_option: &dup other\n' "$secret_pass" \
+  >>"$d/data/borgmatic.d/config.yaml"
+expect "Parser warnings are not printed" "$d" 0 "note [E] data/borgmatic.d/config.yaml"
 
 d="$(new_case broken-yaml)"
 printf 'extra: [unclosed %s\nkeep_monthly: 1\n' "$secret_broken" \

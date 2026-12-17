@@ -19,6 +19,10 @@ import os
 import re
 import shlex
 import sys
+import warnings
+
+# Parser warnings (e.g. ruamel's ReusedAnchorWarning) quote source lines.
+warnings.simplefilter("ignore")
 
 try:
     import ruamel.yaml
@@ -81,7 +85,19 @@ WRAPPERS = {
     "xargs", "then", "else", "elif", "do", "if", "while", "until",
     "builtin", "setsid", "stdbuf", "ionice", "!",
 }
-WRAPPER_OPT_ARG = {"-I", "-n", "-P", "-L", "-d", "-s", "-E", "-a", "-u", "-g", "-k", "-C"}
+# Wrapper options that take a separate value.
+WRAPPER_OPT_ARG = {
+    "xargs": {"-I", "-n", "-P", "-L", "-d", "-s", "-E", "-a"},
+    "sudo": {"-u", "-g", "-C", "-h", "-p", "-U", "-r", "-t", "-D", "-R", "-T"},
+    "env": {"-u", "-C", "-S", "--unset", "--chdir", "--split-string"},
+    "nice": {"-n", "--adjustment"},
+    "ionice": {"-c", "-n", "-p", "-P", "-u", "--class", "--classdata"},
+    "timeout": {"-s", "-k", "--signal", "--kill-after"},
+    "stdbuf": {"-i", "-o", "-e"},
+}
+# Shell options that take a separate value.
+SHELL_OPT_ARG = {"-o", "+o", "-O", "+O", "--rcfile", "--init-file"}
+SAFE_PATH_RE = re.compile(r"[A-Za-z0-9_./-]+")
 SEPARATORS = {";", "&&", "||", "|", "&", "(", ")", "{", "}", ";;", "|&"}
 ASSIGN_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 SCRIPT_VAR_RE = re.compile(
@@ -92,8 +108,8 @@ VAR_RE = re.compile(
     r"\$(?:\{([A-Za-z_][A-Za-z0-9_]*)(?:(:?[-?+])([^}]*))?\}"
     r"|([A-Za-z_][A-Za-z0-9_]*)|(\$))"
 )
-SSH_KEYCHECK_RE = re.compile(r"StrictHostKeyChecking[\"']?\s*[= ]\s*[\"']?(no|off)\b", re.I)
-SSH_KNOWNHOSTS_RE = re.compile(r"UserKnownHostsFile[\"']?\s*[= ]\s*[\"']?/dev/null\b", re.I)
+SSH_KEYCHECK_RE = re.compile(r"StrictHostKeyChecking[\"']?(?:\s*=\s*|\s+)[\"']?(no|off)\b", re.I)
+SSH_KNOWNHOSTS_RE = re.compile(r"UserKnownHostsFile[\"']?(?:\s*=\s*|\s+)[\"']?/dev/null\b", re.I)
 TRUE_WORDS = {"true", "1", "yes", "on"}
 SOCKET_TARGETS = {"/var/run/docker.sock", "/run/docker.sock"}
 
@@ -217,6 +233,7 @@ class Checker:
         self.env_unknown = set()
         self.seen_scripts = set()
         self.seen_compose = set()
+        self.tainted = set()
 
     # ---- files ----------------------------------------------------------
 
@@ -373,7 +390,20 @@ class Checker:
         val, missing = interp(token, vars_, dollar_escape=False)
         if missing or "$" in val:
             return None
+        self.taint(val)
         return val
+
+    def taint(self, val):
+        """Remember a value built from variables; it is never printed."""
+        if val:
+            self.tainted.add(val)
+            self.tainted.add(os.path.normpath(val))
+
+    def show(self, path):
+        """A hook-derived path, or a placeholder if it may hold a secret."""
+        if not SAFE_PATH_RE.fullmatch(path) or any(t in path for t in self.tainted):
+            return "<a path set by a variable>"
+        return path
 
     def analyse_segment(self, seg, hook, origin, depth, vars_, cwd):
         idx = command_index(seg)
@@ -393,14 +423,32 @@ class Checker:
             self.analyse_docker(base, args, hook, origin, vars_, cwd)
             return cwd
         if base in SHELLS:
-            if "-c" in args:
-                pos = args.index("-c") + 1
-                if pos < len(args):
-                    self.analyse_text(args[pos], hook, origin, depth, vars_)
+            # Flags may be combined (-ec) or take a value (-o pipefail).
+            c_mode, operand, i = False, None, 0
+            while i < len(args):
+                a = args[i]
+                if a == "--":
+                    operand = args[i + 1] if i + 1 < len(args) else None
+                    break
+                if a in SHELL_OPT_ARG:
+                    i += 2
+                    continue
+                if a.startswith("--"):
+                    i += 1
+                    continue
+                if len(a) > 1 and a[0] in "-+":
+                    if a[0] == "-" and "c" in a[1:]:
+                        c_mode = True
+                    i += 2 if a[-1] in "oO" else 1
+                    continue
+                operand = a
+                break
+            if operand is None:
                 return cwd
-            script = next((a for a in args if not a.startswith("-")), None)
-            if script:
-                self.follow_script(script, hook, origin, depth, vars_)
+            if c_mode:
+                self.analyse_text(operand, hook, origin, depth, vars_)
+            else:
+                self.follow_script(operand, hook, origin, depth, vars_)
             return cwd
         if base in ("source", "."):
             if args:
@@ -416,21 +464,21 @@ class Checker:
             self.r.skip(f"{origin}: runs a script named by an unknown variable")
             return
         if not path.startswith("/"):
-            self.r.skip(f"{origin}: runs a script by relative path ({path})")
+            self.r.skip(f"{origin}: runs a script by a relative path")
             return
         path = os.path.normpath(path)
         mount = self.find_mount(path)
         if mount is None:
             # Not mounted: fine if the image ships it, else it is missing.
             if not os.path.exists(path):
-                self.r.problem("C", f"{origin}: runs {path}, which is not mounted in the borgmatic container")
+                self.r.problem("C", f"{origin}: runs {self.show(path)}, which is not mounted in the borgmatic container")
             return
         local, why = self.to_local(path)
         if local is None:
-            self.r.skip(f"{origin}: script {path} ({why})")
+            self.r.skip(f"{origin}: script {self.show(path)} ({why})")
             return
         if not os.path.exists(local):
-            self.r.problem("C", f"{origin}: runs {path}, but {self.disp(local)} does not exist in the mounted folder")
+            self.r.problem("C", f"{origin}: runs {self.show(path)}, but {self.show(self.disp(local))} does not exist in the mounted folder")
             return
         key = (path, hook.label, hook.cfg)
         if key in self.seen_scripts or depth >= MAX_DEPTH:
@@ -438,13 +486,13 @@ class Checker:
         self.seen_scripts.add(key)
         text = self.read(local)
         if text is None:
-            self.r.skip(f"{origin}: could not read script {path}")
+            self.r.skip(f"{origin}: could not read script {self.show(path)}")
             return
         first = text.split("\n", 1)[0]
         if first.startswith("#!") and not any(s in first for s in SHELLS):
-            self.r.skip(f"{origin}: script {path} is not a shell script")
+            self.r.skip(f"{origin}: script {self.show(path)} is not a shell script")
             return
-        self.analyse_text(text, hook, f"{origin} via {path}", depth + 1, vars_)
+        self.analyse_text(text, hook, f"{origin} via {self.show(path)}", depth + 1, vars_)
 
     def analyse_docker(self, base, args, hook, origin, vars_, cwd):
         hook.uses_cli = True
@@ -504,6 +552,8 @@ class Checker:
             hook.starts = True
         if not files and "COMPOSE_FILE" in vars_:
             files = [f for f in vars_["COMPOSE_FILE"].split(":") if f]
+            for f in files:
+                self.taint(f)
         base_dir = pdir or cwd
         if base_dir and not base_dir.startswith("/"):
             base_dir = os.path.normpath(os.path.join(cwd, base_dir)) if cwd else None
@@ -515,7 +565,7 @@ class Checker:
         for f in files:
             if not f.startswith("/"):
                 if not base_dir:
-                    self.r.skip(f"{origin}: relative compose file {f} with no known directory")
+                    self.r.skip(f"{origin}: relative compose file with no known directory")
                     return
                 f = os.path.join(base_dir, f)
             resolved.append(os.path.normpath(f))
@@ -525,7 +575,7 @@ class Checker:
 
     def check_compose_project(self, origin, pdir, files, envfiles):
         if pdir and self.find_mount(pdir) is None:
-            self.r.problem("C", f"{origin}: compose project {pdir} is not mounted in the borgmatic container")
+            self.r.problem("C", f"{origin}: compose project {self.show(pdir)} is not mounted in the borgmatic container")
             return
         for ef in envfiles:
             self.needed_file(ef if ef.startswith("/") else os.path.join(pdir or "/", ef),
@@ -536,21 +586,34 @@ class Checker:
             return
         local, why = self.to_local(pdir)
         if local is None:
-            self.r.skip(f"{origin}: contents of compose project {pdir} ({why})")
+            self.r.skip(f"{origin}: contents of compose project {self.show(pdir)} ({why})")
             return
         if not os.path.isdir(local):
-            self.r.skip(f"{origin}: compose project {pdir} maps to {self.disp(local)}, which is not in the checked folder")
+            self.r.skip(f"{origin}: compose project {self.show(pdir)} maps to {self.show(self.disp(local))}, which is not in the checked folder")
+            return
+        # The stack's own .env may set COMPOSE_FILE.
+        dotenv = parse_env_text(self.read(os.path.join(local, ".env")) or "")
+        if dotenv.get("COMPOSE_FILE"):
+            sep = dotenv.get("COMPOSE_PATH_SEPARATOR") or ":"
+            for f in dotenv["COMPOSE_FILE"].split(sep):
+                if f:
+                    self.check_compose_file(f if f.startswith("/") else os.path.join(pdir, f), origin, 0)
             return
         for name in COMPOSE_NAMES:
             if os.path.isfile(os.path.join(local, name)):
                 self.check_compose_file(os.path.join(pdir, name), origin, 0)
+                stem, ext = os.path.splitext(name)
+                for oext in (ext, ".yml" if ext == ".yaml" else ".yaml"):
+                    if os.path.isfile(os.path.join(local, f"{stem}.override{oext}")):
+                        self.check_compose_file(os.path.join(pdir, f"{stem}.override{oext}"), origin, 0)
+                        break
                 return
-        self.r.problem("C", f"{origin}: no compose file in {pdir} inside the borgmatic container")
+        self.r.problem("C", f"{origin}: no compose file in {self.show(pdir)} inside the borgmatic container")
 
     def needed_file(self, cpath, what):
         cpath = os.path.normpath(cpath)
         if self.find_mount(cpath) is None:
-            self.r.problem("C", f"{cpath} ({what}) is not mounted in the borgmatic container")
+            self.r.problem("C", f"{self.show(cpath)} ({what}) is not mounted in the borgmatic container")
             return False
         return True
 
@@ -563,12 +626,12 @@ class Checker:
             return
         local, why = self.to_local(cpath)
         if local is None:
-            self.r.skip(f"{origin}: compose file {cpath} ({why})")
+            self.r.skip(f"{origin}: compose file {self.show(cpath)} ({why})")
             return
         if not os.path.isfile(local):
-            self.r.skip(f"{origin}: compose file {cpath} maps to {self.disp(local)}, which is not in the checked folder")
+            self.r.skip(f"{origin}: compose file {self.show(cpath)} maps to {self.show(self.disp(local))}, which is not in the checked folder")
             return
-        data = self.load_yaml(local, f"compose file {cpath}")
+        data = self.load_yaml(local, f"compose file {self.show(cpath)}")
         if not isinstance(data, dict):
             return
         cdir = os.path.dirname(cpath)
@@ -577,7 +640,7 @@ class Checker:
         def resolve(p, what):
             val, missing = interp(str(p), dotenv)
             if missing:
-                self.r.skip(f"{what} in compose file {cpath}: unset variable(s) {', '.join(sorted(set(missing)))}")
+                self.r.skip(f"{what} in compose file {self.show(cpath)}: unset variable(s) {', '.join(sorted(set(missing)))}")
                 return None
             return os.path.normpath(val if val.startswith("/") else os.path.join(cdir, val))
 
@@ -595,7 +658,7 @@ class Checker:
             for e in envs:
                 full = resolve(e, "include env_file")
                 if full:
-                    self.needed_file(full, f"include env_file in compose file {cpath}")
+                    self.needed_file(full, f"include env_file in compose file {self.show(cpath)}")
         services = data.get("services")
         if not isinstance(services, dict):
             return
@@ -611,7 +674,7 @@ class Checker:
                     continue
                 full = resolve(e, f"env_file of service {sname}")
                 if full:
-                    self.needed_file(full, f"env_file of service {sname} in compose file {cpath}")
+                    self.needed_file(full, f"env_file of service {sname} in compose file {self.show(cpath)}")
             ext = svc.get("extends")
             if isinstance(ext, dict) and ext.get("file"):
                 full = resolve(ext["file"], f"extends of service {sname}")
@@ -744,14 +807,19 @@ class Checker:
         for scope in repo_scopes:
             self.check_a_b(outer + scope)
         self.check_docker_access(hooks)
-        # D: ssh_command
-        ssh = cfg.get("ssh_command")
-        if isinstance(ssh, str):
+        # D: ssh_command, top level and per repository
+        ssh_opts = [("ssh_command", cfg.get("ssh_command"))]
+        for ri, repo in enumerate(as_list(cfg.get("repositories"))):
+            if isinstance(repo, dict):
+                ssh_opts.append((f"repositories[{ri}].ssh_command", repo.get("ssh_command")))
+        for key, ssh in ssh_opts:
+            if not isinstance(ssh, str):
+                continue
             val, missing = interp(ssh, env_vars, dollar_escape=False)
             if missing:
-                self.r.skip(f"{label}: ssh_command uses unset variable(s) {', '.join(sorted(set(missing)))}")
+                self.r.skip(f"{label}: {key} uses unset variable(s) {', '.join(sorted(set(missing)))}")
             elif SSH_KEYCHECK_RE.search(val) or SSH_KNOWNHOSTS_RE.search(val):
-                self.r.problem("D", f"{label}: ssh_command turns off SSH host key checking")
+                self.r.problem("D", f"{label}: {key} turns off SSH host key checking")
         # E: literal passphrase
         pw = cfg.get("encryption_passphrase")
         if pw is not None and not (isinstance(pw, str) and "${" in pw):
@@ -779,6 +847,13 @@ class Checker:
                     if h.label.startswith("repositories["):
                         why += "; --commands '[]' does not clear per-repository hooks"
                     self.r.problem("A", f"{where}: stops containers{via_txt}; {why}. Limit it to when: [create].")
+            # B: in 2.2.2 a failed before-everything hook returns
+            # without running any after-everything hook.
+            if h.level == "everything":
+                self.r.problem("B", f"{where}: stops containers{via_txt} at the everything level; "
+                               "if a before-everything hook fails, borgmatic runs no after hook, "
+                               "so they stay stopped. Use before: configuration with when: [create].")
+                continue
             # B: something starts them again, also on failure?
             need = h.when if h.when is not None else ALL_ACTIONS
             rank = LEVEL_RANK.get(h.level, 3)
@@ -902,8 +977,9 @@ def command_index(seg):
         base = os.path.basename(t)
         if base in WRAPPERS:
             i += 1
+            takes_arg = WRAPPER_OPT_ARG.get(base, set())
             while i < len(seg) and seg[i].startswith("-"):
-                if seg[i] in WRAPPER_OPT_ARG:
+                if seg[i] in takes_arg:
                     i += 1
                 i += 1
             if base == "timeout" and i < len(seg):
