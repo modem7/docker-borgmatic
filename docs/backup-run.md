@@ -19,8 +19,8 @@ Optional parts are dashed. Steps 3, 4, 6 and 7 only happen if you configured the
 | 4 | A `before: configuration` hook with `when: [create]` runs `docker-stop.sh`, which stops every running container labelled `backup` (60 s per container) | `data/borgscripts/docker-stop.sh`, README "docker-stop.sh" |
 | 5 | Database dumps (`postgresql_databases` and friends) and `borg create`, then prune and check as configured | README "Native database backup", [upstream backup your databases](https://torsion.org/borgmatic/how-to/backup-your-databases/) |
 | 6 | On success: a finish ping, plus Apprise if `states` includes `finish` | README "Healthchecks.io" and "Notifications with Apprise" |
-| 7 | On error: a fail ping and Apprise alerts, plus any `after` hook whose `states` include `fail` | README "Notifications with Apprise", `data/borgscripts/docker-start.sh:12-19` |
-| 8 | `after: configuration` with `when: [create]` and `states: [finish, fail]` runs `docker-start.sh`, which restarts the compose stack with `docker compose start` | `data/borgscripts/docker-start.sh:12-19,30` |
+| 7 | On error: a fail ping and Apprise alerts, plus any `after` hook whose `states` include `fail` | README "Notifications with Apprise", `data/borgscripts/docker-start.sh:12-20` |
+| 8 | `after: configuration` with `when: [create]` and `states: [finish, fail]` runs `docker-start.sh`, which restarts the compose stack with `docker compose start` | `data/borgscripts/docker-start.sh:12-20,31` |
 | 9 | borgmatic exits and `borgmatic-start` ends with borgmatic's exit status (and records the success time for `HEALTHCHECK_MAX_AGE`) | `root/usr/local/bin/borgmatic-start:66-83` |
 
 Upstream owns the hook semantics: the [command hooks reference](https://torsion.org/borgmatic/reference/configuration/command-hooks/) lists the order of execution and the `states` filter, and [monitor your backups](https://torsion.org/borgmatic/how-to/monitor-your-backups/) and the [Healthchecks reference](https://torsion.org/borgmatic/reference/configuration/monitoring/healthchecks/) cover the pings.
@@ -62,6 +62,6 @@ An idle container still stops in about 3 s. A backup that outlasts `stop_grace_p
 
 `DOCKERCLI=true` installs `docker-cli` and `docker-cli-compose` at container start (`init-custom-packages/run:20-26`), and the version banner reports them (`svc-cron/run:24-30`). The CLI only works if you also mount `/var/run/docker.sock` (`docker-compose.yml:21-22`). Mounting that socket gives the container control of the host's Docker, so enable it only if you use the stop/start hooks.
 
-Labelled containers are found by `docker ps -q -f label=backup` (`docker-stop.sh:21,29`). The start script runs `docker compose --project-directory "$COMPOSE_DIR" start`, which restarts only containers that already exist and does not recreate or pull (`docker-start.sh:8-10,30`). Without the CLI, the README shows talking to the socket API directly.
+Labelled containers are found by `docker ps -q -f label=backup` (`docker-stop.sh:29,37`). The start script runs `docker compose --project-directory "$COMPOSE_DIR" start`, which restarts only containers that already exist and does not recreate or pull (`docker-start.sh:8-10,31`). Without the CLI, the README shows talking to the socket API directly.
 
 Using borgmatic's own hooks and variables is upstream behaviour; see [add preparation and cleanup steps](https://torsion.org/borgmatic/how-to/add-preparation-and-cleanup-steps-to-backups/).

@@ -104,7 +104,7 @@ The repository's [`data/borgmatic.d/`](data/borgmatic.d) directory holds example
 | `config.yaml.example` | Remote repository with SSH and passcommand |
 | `config.full.yaml.example` | Annotated reference covering all common options |
 | `before-backup.example` | Hook script template run before each backup |
-| `after-backup.example` | Hook script template run after each successful backup |
+| `after-backup.example` | Hook script template run after each backup, successful or not |
 | `failed-backup.example` | Hook script template run on error |
 
 To use the hook scripts, make them executable and reference them in your config:
