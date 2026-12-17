@@ -2,6 +2,7 @@ name: README size
 
 on:
   push:
+    branches: [master]
     paths:
       - README.md
       - .github/workflows/readme-size.yml
