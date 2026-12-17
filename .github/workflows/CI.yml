@@ -854,7 +854,7 @@ jobs:
           "'
           timeout 90 bash -c 'until docker exec test-hk-srv pgrep -x sshd >/dev/null 2>&1; do sleep 1; done'
           docker run -d --name test-hk --network test-hk-net -v /tmp/hk/cfg:/etc/borgmatic.d -v /tmp/hk/ssh:/root/.ssh \
-            -e CRON=false -e BORG_PASSPHRASE=ci-hk-test -e BORG_REMOTE_PATH=/usr/local/bin/borg \
+            -e CRON=false -e BORG_PASSPHRASE=${{ env.BORG_CI_PASSPHRASE }} -e BORG_REMOTE_PATH=/usr/local/bin/borg \
             -e GENERATE_SSH_KEY=true -e SSH_KEYSCAN_HOSTS=test-hk-srv ${{ env.IMAGE }}
           timeout 90 bash -c 'until docker logs test-hk 2>&1 | grep -q "crond (busybox"; do sleep 1; done'
           docker exec test-hk cat /root/.ssh/id_ed25519.pub | \
