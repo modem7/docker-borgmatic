@@ -68,19 +68,25 @@ def skip_run(args):
 
 
 def config_arguments(args):
-    """The --config and --override options of a borgmatic command line."""
+    """The options of a borgmatic command line that change what is checked."""
     kept = []
     index = 0
     while index < len(args):
         arg = args[index]
         index += 1
-        if arg.startswith(("--config=", "--override=")):
+        if arg.startswith(("--config=", "--override=", "--ssh-command=")) or re.match(r"-c[^-]", arg):
             kept.append(arg)
+        elif arg == "--ssh-command":
+            kept += args[index - 1 : index + 1]
+            index += 1
         elif arg in ("-c", "--config", "--override"):
             values = []
             while index < len(args) and not args[index].startswith("-"):
                 value = args[index]
-                is_value = "=" in value if arg == "--override" else os.path.exists(value)
+                if arg == "--override":
+                    is_value = "=" in value
+                else:
+                    is_value = value.endswith((".yaml", ".yml")) or os.path.exists(value)
                 if not is_value:
                     break
                 values.append(value)
@@ -113,8 +119,11 @@ def parse_repository(path):
     return user, host.strip("[]"), port or None
 
 
-def targets(configs):
-    """Unique (name, ssh argv) pairs, built the way Borg builds its ssh call."""
+def targets(configs, verbose):
+    """{name: [ssh argv, ...]}, each argv built the way Borg builds its ssh call.
+
+    Configs can reach the same host with different SSH commands: all are kept.
+    """
     found = {}
     for config in configs:
         rsh = config.get("ssh_command") or os.environ.get("BORG_RSH") or "ssh"
@@ -131,11 +140,15 @@ def targets(configs):
             except ValueError:
                 argv = []
             if not argv or os.path.basename(argv[0]) != "ssh":
-                log(f"NOTE: {name}: the SSH command is not plain ssh, so its host key is not checked.")
+                if verbose:
+                    log(f"NOTE: {name}: the SSH command is not plain ssh, so its host key is not checked.")
                 continue
             if port:
                 argv += ["-p", port]
-            found[name] = [*argv, destination]
+            argv.append(destination)
+            commands = found.setdefault(name, [])
+            if argv not in commands:
+                commands.append(argv)
     return found
 
 
@@ -212,7 +225,8 @@ def prune_state(names):
         pass
 
 
-def check(name, argv):
+def check(argv, name):
+    """The problems one ssh command has with one host."""
     problems = []
     reason = disabled_reason(argv)
     if reason:
@@ -230,7 +244,6 @@ def check(name, argv):
     elif status == "unknown":
         # Could not connect: keep an earlier finding rather than call it fixed.
         problems += [p for p in read_state(name) if "HOST KEY CHANGED" in p]
-    write_state(name, problems)
     return problems
 
 
@@ -262,13 +275,15 @@ def main():
         return 0
 
     configs = load_configs(args)
-    found = targets(configs)
+    found = targets(configs, startup)
     if configs and not config_arguments(args):
         prune_state(found)
 
     problems = []
-    for name, argv in found.items():
-        problems += check(name, argv)
+    for name, commands in found.items():
+        of_host = list(dict.fromkeys(p for argv in commands for p in check(argv, name)))
+        write_state(name, of_host)
+        problems += of_host
     if not problems:
         return 0
 

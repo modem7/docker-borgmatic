@@ -23,7 +23,7 @@ Every variable this image reads. For Borg and borgmatic's own environment variab
 | `GENERATE_SSH_KEY` | `init-ssh/run` | Boolean. Creates `/root/.ssh/id_ed25519` if missing and prints the public key at every start |
 | `SSH_KNOWN_HOSTS` | `init-ssh/run` | Host key lines in `known_hosts` format, one per line; missing ones are appended. Pins the keys |
 | `SSH_KEYSCAN_HOSTS` | `init-ssh/run` | Space-separated `host` or `host:port`; keys are fetched with `ssh-keyscan` unless already known. Trusts the network on first use, so pin with `SSH_KNOWN_HOSTS` where it matters. Writes `/root/.ssh/known_hosts`; a `BORG_RSH` that sets another `UserKnownHostsFile` bypasses it |
-| `SSH_HOST_KEY_CHECK` | `ssh-host-key-check` | `warn` (default), `fail` or `off` (also `false`, `no`, `0`). See [SSH host key warnings](#ssh-host-key-warnings) |
+| `SSH_HOST_KEY_CHECK` | `ssh-host-key-check` | `warn` (default), `fail` or `off` (also `false`, `no`, `0`). See [SSH host key warnings](ssh-host-keys.md) |
 | `SSH_HOST_KEY_NOTIFY_URL` | `ssh-host-key-check` | [Apprise](https://github.com/caronc/apprise/wiki) URL(s), space separated, sent a message when a check finds a problem. `FILE__SSH_HOST_KEY_NOTIFY_URL` reads it from a file. Off when unset |
 | `SSH_HOST_KEY_HEALTHCHECK` | `healthcheck` | On by default: a recorded host key problem makes the container unhealthy. `false` (or `0`, `no`, `off`) keeps the warnings without that |
 | `EXTRA_PIP` | `init-custom-packages/run` | Space-separated PyPI packages installed with `pip` at every start into the image's Python (shared with borgmatic: pin versions). No compiler is installed; add `build-base` to `EXTRA_PKGS` if a package must build |
@@ -37,30 +37,9 @@ Every variable this image reads. For Borg and borgmatic's own environment variab
 
 `init-envfile`, `init-custom-packages` (apk, pip), `init-ssh`, `init-custom-scripts`, `init-borgmatic`, then `crond`. Custom scripts therefore see the SSH key and installed packages, and `INIT_REPO` sees anything they set up (a mounted drive, for instance). The repository is created before the first scheduled or startup backup.
 
-## SSH host key warnings
-
-With `StrictHostKeyChecking no`, ssh connects even when the server's host key has changed, and backups keep succeeding with only `Remote:` lines in the log. For every `ssh://` or `user@host:path` repository in your borgmatic config, the image checks two things:
-
-- **Checking is off**: ssh's effective settings (`ssh -G`, so `~/.ssh/config`, `ssh_command` and `BORG_RSH` all count) have `StrictHostKeyChecking no`, or `accept-new` with `known_hosts` on `/dev/null`.
-- **The key changed**: a connection with checking forced on, which does not log in, finds a key that does not match `known_hosts`. This runs even when checking is off.
-
-It runs at startup and before every run that goes through `borgmatic`, including cron jobs that call `borgmatic` directly. A problem is logged as `[ssh-check] WARNING`, sent to `SSH_HOST_KEY_NOTIFY_URL` if set, and makes the [health check](#health-check-and-last-success) fail until a later check passes. To re-check after fixing it: `docker exec borgmatic ssh-host-key-check`.
-
-Backups are not stopped. With `SSH_HOST_KEY_CHECK=fail`, a run with a problem exits 78 and borgmatic is not started, so borgmatic's own `fail` hooks do not fire: use the notification URL or monitor the health check. `INIT_REPO` is not blocked. Startup never stops the container, with or without `STRICT_INIT`.
-
-The fix for a disabled check is `StrictHostKeyChecking accept-new` (or `yes`, with the key pinned through `SSH_KNOWN_HOSTS`). ssh then refuses a changed key, the backup fails and your borgmatic `fail` hooks run.
-
-Limits:
-
-- Each check opens one extra connection per repository. The server may log it as a connection closed before authentication.
-- A key change cannot be detected when the server cannot be reached (an earlier finding still counts) or has no entry in `known_hosts` yet. The checking-off warning still appears.
-- After an upgrade, a container with checking off turns unhealthy. With a tool that restarts unhealthy containers that becomes a restart loop (and `BACKUP_ON_START` backs up each time): fix the SSH setting or set `SSH_HOST_KEY_HEALTHCHECK=false`.
-- An SSH command other than plain `ssh` (`sshpass`, a script) is not checked, and a note says so. Jump hosts are not checked.
-- Only repositories in the config are checked, not one given just on the command line.
-
 ## Health check and "last success"
 
-The image has a `HEALTHCHECK` (`Dockerfile:115-118`, script `root/usr/local/bin/healthcheck`): every 60 s it passes while `crond` runs and no [SSH host key problem](#ssh-host-key-warnings) is recorded. The five-minute start period covers package installs. With `HEALTHCHECK_MAX_AGE` it also fails when the last successful `borgmatic-start` run (a timestamp in `/root/.local/state/borgmatic/last-success`, on the state volume) is older than the limit. Any `borgmatic-start` invocation that exits 0 counts, including `list`; use one dedicated cron job per kind of work if that matters. A stale or absent container-wide health status only matters if something reads it (Compose `depends_on: condition: service_healthy`, autoheal tools, monitoring).
+The image has a `HEALTHCHECK` (`Dockerfile:115-118`, script `root/usr/local/bin/healthcheck`): every 60 s it passes while `crond` runs and no [SSH host key problem](ssh-host-keys.md) is recorded. The five-minute start period covers package installs. With `HEALTHCHECK_MAX_AGE` it also fails when the last successful `borgmatic-start` run (a timestamp in `/root/.local/state/borgmatic/last-success`, on the state volume) is older than the limit. Any `borgmatic-start` invocation that exits 0 counts, including `list`; use one dedicated cron job per kind of work if that matters. A stale or absent container-wide health status only matters if something reads it (Compose `depends_on: condition: service_healthy`, autoheal tools, monitoring).
 
 The shared option behaviours (lock, jitter, nice) only apply to commands that go through `borgmatic-start`, which is the default cron command. A one-shot `docker run IMAGE borgmatic ...` calls `borgmatic` directly and is unaffected. Variables are read from the container environment, so set them on the container, not with `docker exec -e`.
 

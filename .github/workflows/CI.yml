@@ -925,6 +925,27 @@ jobs:
           backup
           docker exec test-hk healthcheck && fail "outage cleared the finding"
 
+          # A second config reaching the same host with checking off is not hidden,
+          # -c is honoured with its value attached, and a removed config is forgotten
+          docker exec test-hk-srv /usr/sbin/sshd -h /etc/ssh/key_a
+          sleep 1
+          docker exec test-hk sh -c 'sed "/^repositories:/i ssh_command: ssh -o StrictHostKeyChecking=no" \
+            /etc/borgmatic.d/config.yaml > /etc/borgmatic.d/a-off.yaml'
+          out=$(docker exec test-hk ssh-host-key-check 2>&1)
+          echo "$out" | grep -q "checking is OFF" || fail "second config for the same host hidden"
+          out=$(docker exec test-hk borgmatic -c/etc/borgmatic.d/config.yaml list 2>&1)
+          echo "$out" | grep -q "ssh-check" && fail "-cPATH was ignored"
+          out=$(docker exec test-hk borgmatic --ssh-command "ssh -o StrictHostKeyChecking=no" list 2>&1)
+          echo "$out" | grep -q "checking is OFF" || fail "--ssh-command not seen"
+          docker exec test-hk find /etc/borgmatic.d/a-off.yaml -delete
+          docker exec test-hk ssh-host-key-check
+          docker exec test-hk healthcheck || fail "removed config still counted"
+          # --json output stays clean while warnings go to stderr
+          docker exec -e "BORG_RSH=ssh -o StrictHostKeyChecking=no" test-hk borgmatic list --json 2>/dev/null \
+            | python3 -m json.tool > /dev/null || fail "--json output polluted"
+          docker exec test-hk-srv sh -c 'kill $(cat /run/sshd.pid)'
+          sleep 1
+
           # Old key back: silent and healthy again
           docker exec test-hk-srv /usr/sbin/sshd -h /etc/ssh/key_a
           sleep 1
