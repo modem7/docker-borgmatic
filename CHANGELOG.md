@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/).
 
 ### Changed
 
+- A cron job that calls `borgmatic` now runs `borgmatic-start`, so `docker stop` handling, `HEALTHCHECK_MAX_AGE`, `BORGMATIC_LOCK`, `CRON_JITTER`, `NICE` and `IONICE` apply to it. A warning is logged, and any successful run of such a job, `list` or `check` included, now counts for `HEALTHCHECK_MAX_AGE`; `docker exec`, one-shot commands and calls by full path are unchanged.
 - Container stop/start examples use `before: configuration` / `after: configuration` with `when: [create]`, so `borgmatic repo-list` and other non-backup commands no longer restart containers. If you copied the old `everything` hooks, update your config: they also leave containers stopped when the stop hook fails.
 - The Woodpecker `wait-for-ci` step uses an optional `github_token` secret to poll GitHub every 15s instead of every 90s. Without the secret it behaves as before.
 - The README size check (25,000-byte Docker Hub limit) moved from the `CI.yml` lint job into its own `readme-size.yml` workflow, so README-only changes no longer run the build, test and scan jobs.
