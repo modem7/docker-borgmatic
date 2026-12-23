@@ -213,7 +213,7 @@ environment:
 
 **2. `crontab.txt` file**
 
-Mount a file at `/etc/borgmatic.d/crontab.txt`. Use `borgmatic-start` (not `borgmatic`) to keep signal handling working:
+Mount a file at `/etc/borgmatic.d/crontab.txt`. Use `borgmatic-start`:
 
 ```
 0 2 * * * borgmatic-start --stats -v 0 2>&1
@@ -253,7 +253,7 @@ services:
 
 On `docker stop` the container holds shutdown until a running backup has exited, so `stop_grace_period` is the real deadline: the backup is only killed (SIGKILL from Docker) if it is still running when that period ends. With no backup running, `docker stop` returns in about 3 s. You do not need to change `S6_KILL_GRACETIME`: it only covers processes left over after the backup has exited.
 
-The container will print a warning at startup if it detects `borgmatic` being called directly (instead of `borgmatic-start`) in the active crontab.
+A cron job that calls `borgmatic` runs `borgmatic-start` instead, with a warning in the log at startup and on each run. A call by full path (`/usr/local/bin/borgmatic`) is not redirected, and neither is `docker exec`.
 
 ---
 
